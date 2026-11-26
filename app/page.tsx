@@ -1,4 +1,4 @@
-"use client";
+ "use client";
 import { useState, useMemo } from "react";
 const AXES = [
   { name: "قياس العقل", points: ["التركيز","الذاكرة العاملة","المرونة المعرفية","التفكير النقدي","حل المشكلات","اتخاذ القرار","التشوهات المعرفية","التفكير الكارثي","التعميم","التخطيط","التنظيم","سرعة المعالجة","الإبداع","التفكير التحليلي","الوعي المعرفي"] },
@@ -84,7 +84,8 @@ export default function Home(){
   }
   if(view==="thanks"){
     return <div dir="rtl" style={{maxWidth:700,margin:"auto",padding:20,fontFamily:"sans-serif",textAlign:"center"}}>
-      <div style={{background:"#0f766e",color:"#fff",padding:20,borderRadius:12}}><h2>🎉 شكراً لك يا {form.name}!</h2><p>أنجزت 45 نقطة - 135 سؤال بصدق وشجاعة</p></div>
+      <img src="/cover.jpg" alt="العلاج بالتفكير - منهج تغيير" style={{width:"100%",borderRadius:12,display:"block"}} />
+      <div style={{background:"#0f766e",color:"#fff",padding:20,borderRadius:12,marginTop:10}}><h2>🎉 شكراً لك يا {form.name}!</h2><p>أنجزت 45 نقطة - 135 سؤال بصدق وشجاعة</p></div>
       <div style={{background:"#f0fdfa",border:"1px solid #0f766e",padding:20,borderRadius:12,marginTop:20}}>
         <h3>أنت عملت أهم خطوة في رحلة التغيير</h3>
         <p>مجرد إنك واجهت أفكارك وجاوبت بصدق، ده معناه إن عقلك بدأ يتغير فعلاً. النتيجة مش حكم عليك، دي خريطة طريق عشان تعرف تبدأ منين.</p>
@@ -97,7 +98,8 @@ export default function Home(){
   }
   if(view==="report"){
     return <div dir="rtl" style={{maxWidth:850,margin:"auto",padding:20,fontFamily:"sans-serif",background:"#fff"}}>
-      <div style={{background:"#0f766e",color:"#fff",padding:16,borderRadius:12,textAlign:"center"}}><h2>العلاج بالتفكير - منهج تغيير</h2><p>Dr Mohamed Fathy | الباحث والخبير الإداري في مهارات التطوير بالعلاج بالتفكير</p></div>
+      <img src="/cover.jpg" alt="العلاج بالتفكير - منهج تغيير" style={{width:"100%",borderRadius:12,display:"block"}} />
+      <div style={{background:"#0f766e",color:"#fff",padding:16,borderRadius:12,textAlign:"center",marginTop:10}}><h2>العلاج بالتفكير - منهج تغيير</h2><p>Dr Mohamed Fathy | الباحث والخبير الإداري في مهارات التطوير بالعلاج بالتفكير</p></div>
       <h3>تقرير {form.name} - {form.email} - السن {form.age} - BMI {bmi} ({bmiText}) - نوم {form.sleep} ساعات - رياضة {form.sport} - كافيين {form.caffeine} - سكر {form.sugar}</h3>
       <button onClick={()=>window.print()} style={{background:"#0f766e",color:"#fff",padding:12,border:"none",borderRadius:8}}>طباعة / حفظ PDF</button>
       <button onClick={sendEmail} style={{marginRight:10,padding:12,background:"#fff",border:"1px solid #0f766e",borderRadius:8}}>{emailSent ? "✅ تم الإرسال" : "📧 إرسال على الإيميل"}</button>
@@ -156,7 +158,8 @@ export default function Home(){
     </div>
   }
   return <div dir="rtl" style={{maxWidth:700,margin:"auto",padding:20,fontFamily:"sans-serif"}}>
-    <div style={{background:"#0f766e",color:"#fff",padding:16,borderRadius:12,textAlign:"center"}}><div style={{width:50,height:50,background:"#fff",color:"#0f766e",borderRadius:"50%",margin:"auto",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:"bold"}}>DF</div><h2>Dr Mohamed Fathy</h2><p>الباحث والخبير الإداري في مهارات التطوير بالعلاج بالتفكير</p></div>
+    <img src="/cover.jpg" alt="العلاج بالتفكير - منهج تغيير" style={{width:"100%",borderRadius:12,display:"block"}} />
+    <div style={{background:"#0f766e",color:"#fff",padding:16,borderRadius:12,textAlign:"center",marginTop:10}}><div style={{width:50,height:50,background:"#fff",color:"#0f766e",borderRadius:"50%",margin:"auto",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:"bold"}}>DF</div><h2>Dr Mohamed Fathy</h2><p>الباحث والخبير الإداري في مهارات التطوير بالعلاج بالتفكير</p></div>
     <h1 style={{textAlign:"center"}}>العلاج بالتفكير - منهج تغيير</h1>
     <p style={{textAlign:"center"}}>من فوضى الأفكار.. لهدوء العقل - 135 سؤال / 45 نقطة / 3 محاور</p>
     <div style={{display:"flex",flexDirection:"column",gap:10}}>
