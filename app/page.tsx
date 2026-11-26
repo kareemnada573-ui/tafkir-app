@@ -1,32 +1,83 @@
 "use client";
 import { useState, useMemo } from "react";
 const DOCTOR_EMAIL = "drmohamed84@gmail.com";
-const QUESTIONNAIRE_NAME = "مقياس العلاج بالتفكير - نسخة الأطفال v1.0";
-const AXES = [
+// ===== مقياس الكبار =====
+const ADULT_AXES = [
   { name: "قياس العقل", points: ["التركيز","الذاكرة العاملة","المرونة المعرفية","التفكير النقدي","حل المشكلات","اتخاذ القرار","التشوهات المعرفية","التفكير الكارثي","التعميم","التخطيط","التنظيم","سرعة المعالجة","الإبداع","التفكير التحليلي","الوعي المعرفي"] },
   { name: "الشخصية", points: ["الانفتاح","الضمير والانضباط","الانبساط","المقبولية","الثبات الانفعالي","الثقة بالنفس","الحزم","التعاطف","المسؤولية","المثابرة","التكيف","القيادة","التواصل","القيم","الاستقلالية"] },
   { name: "المشكلات الجوهرية", points: ["القلق","الاكتئاب","الغضب","الخوف","الإجهاد","التسويف","ضعف تقدير الذات","العلاقات","النوم","الشعور بالذنب","الوسواس","الصدمة","الإدمان السلوكي","فقدان المعنى","جلد الذات"] },
 ];
-const SENSORY = ["الحساسية للصوت والضوء","التمسك بالروتين","صعوبة فهم التلميحات الاجتماعية"];
-const ALL_POINTS: {axis:string, point:string, qs:string[]}[] = [];
-AXES.forEach(a => a.points.forEach(p => {
-  ALL_POINTS.push({ axis: a.name, point: p, qs: [
-    `هل يظهر سلوك ${p} عند الطفل بشكل يعطل يومه؟`,
-    `هل يتكرر سلوك ${p} في البيت والمدرسة؟`,
-    `هل يصعب على الطفل إيقاف التفكير أو السلوك المرتبط بـ ${p}؟`
+const ADULT_POINTS: {axis:string, point:string, qs:string[]}[] = [];
+ADULT_AXES.forEach(a => a.points.forEach(p => {
+  ADULT_POINTS.push({ axis: a.name, point: p, qs: [
+    `هل تشعر أن ${p} يعطّل يومك؟`,
+    `هل تجد صعوبة متكررة بسبب ${p} في عملك أو علاقاتك؟`,
+    `هل تفكر كثيراً في ${p} ولا تستطيع إيقافه؟`
   ]});
 }));
-const LABELS = ["أبدا (0)","نادرا (1)","أحيانا (2)","غالبا (3)","دائما (4)"];
-const NUTRITION: any = { "التركيز": "أوميجا 3، بيض، مكسرات، مياه", "الاكتئاب": "فيتامين D، ماغنسيوم، خضار ورقي", "القلق": "تقليل كافيين، بابونج، ماغنسيوم", "النوم": "موز، حليب، تقليل سكر بالليل", "الغضب": "ماغنسيوم، مياه، تقليل سكر", "الإجهاد": "ماغنسيوم، خضار، نوم كافي" };
-function scoreOf(sum:number){ return Math.round(((sum)/12)*100); }
-function statusOf(s:number){ return s<40 ? {t:"ضمن النطاق المقبول - إرشادي", c:"#16a34a"} : s<70 ? {t:"يحتاج انتباه ومتابعة", c:"#eab308"} : {t:"مؤشر مرتفع - يحتاج تقييم متخصص", c:"#dc2626"}; }
+// ===== مقياس الأطفال - 10 صفات × 3 أسئلة = 30 سؤال =====
+const CHILD_TRAITS = [
+  { name:"طيف التوحد", desc:"التواصل والتواصل البصري وفهم المشاعر والروتين", qs:[
+    "هل يتجنب الطفل التواصل البصري ولا ينظر في عين من يكلمه؟",
+    "هل يصعب على الطفل فهم مشاعر الآخرين أو التعبير عن مشاعره؟",
+    "هل يتمسك الطفل بروتين معين وينزعج جداً إذا تغير؟"
+  ]},
+  { name:"الصدق / الكذب", desc:"هل يخفي الحقيقة أو يختلق قصصاً؟", qs:[
+    "هل يكذب الطفل ليخرج من مشكلة أو عقاب؟",
+    "هل يختلق قصصاً لم تحدث ليجذب الانتباه؟",
+    "هل ينكر ما فعله حتى لو كان واضحاً؟"
+  ]},
+  { name:"الميول العدوانية", desc:"ضرب، تكسير، إيذاء الآخرين", qs:[
+    "هل يضرب الطفل زملاءه أو إخوته عند الغضب؟",
+    "هل يكسر أشياءه أو أشياء الآخرين عند الانفعال؟",
+    "هل يستمتع بإيذاء الآخرين أو إخافتهم؟"
+  ]},
+  { name:"العاطفية", desc:"الحساسية والتأثر الشديد", qs:[
+    "هل يتأثر الطفل بسرعة ويبكي لأسباب بسيطة؟",
+    "هل يحتاج الطفل لحضن واهتمام مستمر ليشعر بالأمان؟",
+    "هل يحزن طويلاً إذا شعر أن أحداً لا يحبه؟"
+  ]},
+  { name:"الشراسة / الاندفاع", desc:"رد فعل سريع وعنيف بدون تفكير", qs:[
+    "هل يرد الطفل بعنف قبل أن يفكر في العواقب؟",
+    "هل يصرخ أو يهاجم بمجرد أن يُستفز؟",
+    "هل يصعب عليه انتظار دوره أو التحكم في نفسه؟"
+  ]},
+  { name:"الانطوائية", desc:"الابتعاد عن الناس واللعب وحده", qs:[
+    "هل يفضل الطفل اللعب وحده عن اللعب مع الأطفال؟",
+    "هل يخجل من الكلام مع الغرباء أو في المدرسة؟",
+    "هل يبتعد عن المناسبات والتجمعات؟"
+  ]},
+  { name:"العناد", desc:"رفض الأوامر والإصرار على رأيه", qs:[
+    "هل يرفض الطفل تنفيذ ما يُطلب منه حتى لو كان بسيطاً؟",
+    "هل يصر على رأيه حتى لو كان خاطئاً؟",
+    "هل يتحدى الأوامر ويقول لا دائماً؟"
+  ]},
+  { name:"الكسل / الدافعية", desc:"التهرب من المذاكرة والمسؤولية", qs:[
+    "هل يتهرب الطفل من الواجب والمذاكرة؟",
+    "هل يحتاج لضغط مستمر ليبدأ أي عمل؟",
+    "هل يمل بسرعة ويترك ما بدأه؟"
+  ]},
+  { name:"فرط الحركة", desc:"لا يجلس، كثير الحركة والتشتت", qs:[
+    "هل لا يستطيع الطفل الجلوس ساكناً لفترة قصيرة؟",
+    "هل يتحرك كثيراً ويتسلق ويجري حتى في الأماكن الهادئة؟",
+    "هل يتشتت بسرعة ولا يكمل نشاطاً واحداً؟"
+  ]},
+  { name:"التحصيل الدراسي والفهم والمذاكرة", desc:"الاستيعاب والتركيز في المدرسة", qs:[
+    "هل يصعب على الطفل فهم الشرح من أول مرة؟",
+    "هل ينسى ما ذاكره بسرعة؟",
+    "هل درجاته أقل من قدراته الحقيقية؟"
+  ]},
+];
+const LABELS = ["أبدا","نادرا","أحيانا","غالبا","دائما"];
+function scoreOf(sum:number, max:number){ return Math.round((sum/max)*100); }
+function statusOf(s:number){ return s<40 ? {t:"منخفض", c:"#16a34a"} : s<70 ? {t:"متوسط - يحتاج انتباه", c:"#eab308"} : {t:"مرتفع - يحتاج تدخل", c:"#dc2626"}; }
 function ageMonths(dob:string){ if(!dob) return ""; const d=new Date(dob); const n=new Date(); let m=(n.getFullYear()-d.getFullYear())*12+(n.getMonth()-d.getMonth()); if(n.getDate()<d.getDate()) m--; return m; }
 export default function Home(){
   const [view,setView] = useState<"home"|"test"|"thanks"|"report"|"dash">("home");
-  const [form,setForm] = useState({name:"",gender:"ذكر",dob:"",weight:"",height:"",sleep:"",sport:"نعم",smoking:"لا",caffeine:"لا يوجد",sugar:"متوسط",respondent:"الأم",respondentOther:"",school:"",examples:""});
+  const [mode,setMode] = useState<"adult"|"child">("adult");
+  const [form,setForm] = useState({name:"",gender:"ذكر",dob:"",age:"",weight:"",height:"",sleep:"",sport:"نعم",smoking:"لا",caffeine:"متوسط",sugar:"متوسط",respondent:"الأم",respondentOther:"",school:"",examples:""});
   const [step,setStep] = useState(0);
   const [answers,setAnswers] = useState<number[]>([]);
-  const [sensoryAns,setSensoryAns] = useState<number[]>([]);
   const [note,setNote] = useState("");
   const [emailSent,setEmailSent] = useState(false);
   const [sending,setSending] = useState(false);
@@ -34,195 +85,212 @@ export default function Home(){
   const months = ageMonths(form.dob);
   const bmi = form.weight && form.height ? (Number(form.weight)/Math.pow(Number(form.height)/100,2)).toFixed(1) : "";
   const bmiText = !bmi ? "" : Number(bmi)<18.5 ? "نحافة" : Number(bmi)<25 ? "طبيعي" : Number(bmi)<30 ? "زيادة وزن" : "سمنة";
+  const isChild = selected ? selected.mode==="child" : mode==="child";
+  const totalPoints = isChild ? 10 : 45;
+  const totalQs = isChild ? 30 : 135;
   const results = useMemo(()=>{
     if(selected) return selected.results || [];
-    if(answers.length<135) return [];
-    const out:any[]=[];
-    ALL_POINTS.forEach((p,i)=>{ const sum = answers.slice(i*3,i*3+3).reduce((a,b)=>a+b,0); out.push({...p, score: scoreOf(sum)}); });
-    return out;
-  },[answers,selected]);
-  const sensoryScore = selected ? selected.sensoryScore || 0 : sensoryAns.length===3 ? Math.round(((sensoryAns.reduce((a,b)=>a+b,0))/12*100)) : 0;
+    if(isChild){
+      if(answers.length<30) return [];
+      return CHILD_TRAITS.map((t,i)=>{ const sum = answers.slice(i*3,i*3+3).reduce((a,b)=>a+b,0); return {axis:"مقياس الطفل", point:t.name, desc:t.desc, score: scoreOf(sum,12)}; });
+    } else {
+      if(answers.length<135) return [];
+      const out:any[]=[];
+      ADULT_POINTS.forEach((p,i)=>{ const sum = answers.slice(i*3,i*3+3).reduce((a,b)=>a+b,0); out.push({...p, score: scoreOf(sum,12)}); });
+      return out;
+    }
+  },[answers,selected,isChild]);
   const top3 = [...results].sort((a,b)=>b.score-a.score).slice(0,3);
-  const strengths = results.filter(r=>r.score<40);
-  const suffering = results.filter(r=>r.score>=70);
-  const autismPoints = ["التواصل","التعاطف","المرونة المعرفية","العلاقات","التكيف","الانفتاح"];
-  const autismVals = results.filter(r=>autismPoints.includes(r.point)).map(r=>r.score);
-  const autismAvg = selected ? selected.autismAvg || 0 : autismVals.length ? Math.round(((autismVals.reduce((a,b)=>a+b,0)+sensoryScore)/(autismVals.length+1))) : 0;
-  const instinctPoints = ["الغضب","الثبات الانفعالي","الإدمان السلوكي","الإجهاد","النوم"];
-  const instinctVals = results.filter(r=>instinctPoints.includes(r.point)).map(r=>r.score);
-  const instinctAvg = selected ? selected.instinctAvg || 0 : instinctVals.length ? Math.round(instinctVals.reduce((a,b)=>a+b,0)/instinctVals.length) : 0;
   const displayForm:any = selected ? selected.form : form;
   const displayBmi = selected ? selected.bmi : bmi;
   const displayMonths = selected ? selected.months : months;
-  const displayBmiText = !displayBmi ? "" : Number(displayBmi)<18.5 ? "نحافة" : Number(displayBmi)<25 ? "طبيعي" : Number(displayBmi)<30 ? "زيادة وزن" : "سمنة";
-  const physio:string[]=[];
-  if(results.find(r=>r.point==="التركيز")?.score>=70 && Number(displayForm.sleep)<6) physio.push("التركيز منخفض قد يرتبط بعامل فسيولوجي (قلة النوم) وليس عقلي فقط، تحسين النوم قد يحسن التركيز.");
-  if(results.find(r=>r.point==="الاكتئاب")?.score>=70 && Number(displayBmi)>=30) physio.push("يوجد ارتباط محتمل بين الوزن والمزاج، تحسين الوزن والنوم قد يساعد المزاج - يحتاج متابعة طبية.");
-  if(displayForm.caffeine==="عالي" && results.find(r=>r.point==="القلق")?.score>=70) physio.push("الكافيين العالي قد يزيد القلق، يُنصح بتقليله تدريجياً.");
-  if(displayForm.sugar==="عالي" && results.find(r=>r.point==="النوم")?.score>=70) physio.push("الإقبال العالي على السكريات ليلاً قد يعطل النوم.");
-  if(displayForm.smoking==="نعم") physio.push("التدخين السلبي / التدخين قد يؤثر على النوم والتركيز والقلق.");
-  if(physio.length===0) physio.push("المؤشرات الفسيولوجية المسجلة متوازنة نسبياً حسب البيانات المقدمة.");
+  const displayMode = selected ? selected.mode : mode;
   function save(){
     const saved = JSON.parse(localStorage.getItem("tafkir")||"[]");
-    const sensory = Math.round(((sensoryAns.reduce((a,b)=>a+b,0))/12*100));
-    const tempResults:any[]=[];
-    ALL_POINTS.forEach((p,i)=>{ const sum = answers.slice(i*3,i*3+3).reduce((a,b)=>a+b,0); tempResults.push({...p, score: scoreOf(sum)}); });
-    const aVals = tempResults.filter(r=>autismPoints.includes(r.point)).map(r=>r.score);
-    const aAvg = Math.round(((aVals.reduce((a,b)=>a+b,0)+sensory)/(aVals.length+1)));
-    const iVals = tempResults.filter(r=>instinctPoints.includes(r.point)).map(r=>r.score);
-    const iAvg = Math.round(iVals.reduce((a,b)=>a+b,0)/iVals.length);
-    saved.push({form:{...form, respondent: form.respondent==="أخرى" ? form.respondentOther : form.respondent}, months, bmi, date:new Date().toLocaleDateString("ar-EG"), results:tempResults, top3:[...tempResults].sort((a,b)=>b.score-a.score).slice(0,3), sensoryScore:sensory, autismAvg:aAvg, instinctAvg:iAvg});
+    let tempResults:any[]=[];
+    if(mode==="child"){
+      tempResults = CHILD_TRAITS.map((t,i)=>{ const sum = answers.slice(i*3,i*3+3).reduce((a,b)=>a+b,0); return {axis:"مقياس الطفل", point:t.name, desc:t.desc, score: scoreOf(sum,12)}; });
+    } else {
+      ADULT_POINTS.forEach((p,i)=>{ const sum = answers.slice(i*3,i*3+3).reduce((a,b)=>a+b,0); tempResults.push({...p, score: scoreOf(sum,12)}); });
+    }
+    saved.push({mode, form:{...form, respondent: form.respondent==="أخرى" ? form.respondentOther : form.respondent}, months, bmi, date:new Date().toLocaleDateString("ar-EG"), results:tempResults, top3:[...tempResults].sort((a,b)=>b.score-a.score).slice(0,3)});
     localStorage.setItem("tafkir", JSON.stringify(saved));
   }
   function validateForm(){
-    if(!form.name.trim()) return "من فضلك اكتب اسم الطفل";
-    if(!form.dob) return "من فضلك اختر تاريخ ميلاد الطفل";
-    if(!form.weight.trim()) return "من فضلك اكتب وزن الطفل بالكيلو";
-    if(!form.height.trim()) return "من فضلك اكتب طول الطفل بالسم";
-    if(!form.sleep.trim()) return "من فضلك اكتب عدد ساعات نوم الطفل";
-    if(form.respondent==="أخرى" && !form.respondentOther.trim()) return "من فضلك اكتب من قام بالإجابة";
+    if(!form.name.trim()) return "من فضلك اكتب الاسم";
+    if(mode==="child"){
+      if(!form.dob) return "من فضلك اختر تاريخ ميلاد الطفل";
+      if(!form.weight.trim()) return "من فضلك اكتب وزن الطفل";
+      if(!form.height.trim()) return "من فضلك اكتب طول الطفل";
+      if(!form.sleep.trim()) return "من فضلك اكتب عدد ساعات نوم الطفل";
+    } else {
+      if(!form.age.trim()) return "من فضلك اكتب السن";
+      if(!form.weight.trim()) return "من فضلك اكتب الوزن";
+      if(!form.height.trim()) return "من فضلك اكتب الطول";
+      if(!form.sleep.trim()) return "من فضلك اكتب عدد ساعات النوم";
+    }
     return "";
+  }
+  function deleteReport(idx:number){
+    if(!confirm("هل أنت متأكد من حذف هذا التقرير نهائياً؟")) return;
+    const saved = JSON.parse(localStorage.getItem("tafkir")||"[]");
+    saved.splice(idx,1);
+    localStorage.setItem("tafkir", JSON.stringify(saved));
+    setView("home"); setTimeout(()=>setView("dash"),50);
   }
   async function sendEmail(){
     setSending(true);
-    const summary = `تقرير طفل - ${form.name}\nالاستبيان: ${QUESTIONNAIRE_NAME}\nمن قام بالإجابة: ${form.respondent}\nالجنس: ${form.gender} - العمر: ${months} شهر - BMI: ${bmi}\nأعلى 3: ${top3.map(r=>r.point+" "+r.score+"%").join(" - ")}\n\n${results.map(r=>r.point+": "+r.score+"%").join("\n")}`;
+    const summary = `تقرير ${mode==="child"?"طفل":"بالغ"} - ${form.name}\n${results.map(r=>r.point+": "+r.score+"%").join("\n")}`;
     try{
       const res = await fetch("/api/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:DOCTOR_EMAIL,name:form.name,summary,results,top3})});
       if(res.ok) setEmailSent(true);
-      else { window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير طفل - "+form.name)}&body=${encodeURIComponent(summary)}`; setEmailSent(true); }
-    }catch{ window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير طفل - "+form.name)}&body=${encodeURIComponent(summary)}`; setEmailSent(true); }
+      else { window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير - "+form.name)}&body=${encodeURIComponent(summary)}`; setEmailSent(true); }
+    }catch{ window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير - "+form.name)}&body=${encodeURIComponent(summary)}`; setEmailSent(true); }
     setSending(false);
   }
   if(view==="dash"){
     const saved = typeof window!=="undefined" ? JSON.parse(localStorage.getItem("tafkir")||"[]") : [];
     return <div dir="rtl" style={{maxWidth:820,margin:"auto",padding:20,fontFamily:"sans-serif"}}>
       <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
-      <h2>لوحة التحكم - Dr Mohamed Fathy | تقارير الأطفال</h2><button onClick={()=>{setSelected(null); setView("home");}}>رجوع</button>
-      {saved.map((s:any,i:number)=><div key={i} style={{border:"1px solid #ddd",padding:12,margin:10,borderRadius:10}}><b>{s.form.name}</b> - {s.form.gender} - {s.months} شهر - BMI {s.bmi} - {s.date}<br/>من قام بالإجابة: <b>{s.form.respondent}</b> - {QUESTIONNAIRE_NAME}<br/>أعلى مؤشر: {s.top3?.[0]?.point} {s.top3?.[0]?.score}%<br/><div style={{display:"flex",gap:8,marginTop:8}}><button onClick={()=>{setSelected(s); setView("report");}} style={{padding:10,background:"#0f766e",color:"#fff",border:"none",borderRadius:8,flex:1}}>📄 عرض التقرير كامل</button><button onClick={()=>{ const txt = `تقرير ${s.form.name}\n${s.results.map((r:any)=>r.point+": "+r.score+"%").join("\n")}`; window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير "+s.form.name)}&body=${encodeURIComponent(txt)}`; }} style={{padding:10,background:"#fff",border:"1px solid #0f766e",borderRadius:8,flex:1}}>📧 إرسال للدكتور</button></div></div>)}
-      <p>عدد التقييمات: {saved.length}</p>
+      <h2>لوحة التحكم - Dr Mohamed Fathy</h2><button onClick={()=>{setSelected(null); setView("home");}}>رجوع</button>
+      {saved.length===0 && <p>لا توجد تقارير بعد.</p>}
+      {saved.map((s:any,i:number)=><div key={i} style={{border:"1px solid #ddd",padding:12,margin:10,borderRadius:10}}>
+        <b>{s.form.name}</b> - {s.mode==="child" ? "طفل" : "بالغ"} - {s.mode==="child" ? `${s.months} شهر` : `${s.form.age} سنة`} - BMI {s.bmi} - {s.date}
+        {s.mode==="child" && <><br/>من قام بالإجابة: <b>{s.form.respondent}</b></>}
+        <br/>أعلى مؤشر: {s.top3?.[0]?.point} {s.top3?.[0]?.score}%
+        <div style={{display:"flex",gap:8,marginTop:8}}>
+          <button onClick={()=>{setSelected(s); setView("report");}} style={{padding:10,background:"#0f766e",color:"#fff",border:"none",borderRadius:8,flex:1}}>عرض التقرير</button>
+          <button onClick={()=>{ const txt = `تقرير ${s.form.name}\n${s.results.map((r:any)=>r.point+": "+r.score+"%").join("\n")}`; window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير "+s.form.name)}&body=${encodeURIComponent(txt)}`; }} style={{padding:10,background:"#fff",border:"1px solid #0f766e",borderRadius:8,flex:1}}>إرسال</button>
+          <button onClick={()=>deleteReport(i)} style={{padding:10,background:"#dc2626",color:"#fff",border:"none",borderRadius:8}}>حذف</button>
+        </div>
+      </div>)}
     </div>
   }
   if(view==="report"){
+    const isChildReport = displayMode==="child";
     return <div dir="rtl" style={{maxWidth:850,margin:"auto",padding:20,fontFamily:"sans-serif",background:"#fff"}}>
       <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
-      <div style={{background:"#0f766e",color:"#fff",padding:16,borderRadius:12,textAlign:"center",marginTop:10}}><h2 style={{margin:0}}>العلاج بالتفكير - منهج تغيير | تقرير طفل</h2><p style={{margin:0}}>Dr Mohamed Fathy</p></div>
+      <div style={{background:"#0f766e",color:"#fff",padding:16,borderRadius:12,textAlign:"center",marginTop:10}}><h2 style={{margin:0}}>{isChildReport ? "تقرير طفل - العلاج بالتفكير" : "تقرير بالغ - العلاج بالتفكير"}</h2><p style={{margin:0}}>Dr Mohamed Fathy</p></div>
       <div style={{background:"#f8fafc",border:"1px solid #e2e8f0",padding:14,borderRadius:10,marginTop:12}}>
-        <h3 style={{margin:"0 0 8px"}}>بيانات القياس - أساس التفسير العلمي</h3>
-        <p><b>اسم الطفل:</b> {displayForm.name} | <b>الجنس:</b> {displayForm.gender} | <b>تاريخ الميلاد:</b> {displayForm.dob} | <b>العمر:</b> {displayMonths} شهر ({displayMonths ? (Number(displayMonths)/12).toFixed(1) : ""} سنة)</p>
-        <p><b>الطول:</b> {displayForm.height} سم | <b>الوزن:</b> {displayForm.weight} كجم | <b>BMI:</b> {displayBmi} ({displayBmiText}) | <b>النوم:</b> {displayForm.sleep} ساعات | <b>رياضة:</b> {displayForm.sport} | <b>تدخين (محيط الطفل):</b> {displayForm.smoking} | <b>كافيين:</b> {displayForm.caffeine} | <b>الإقبال على السكريات:</b> {displayForm.sugar}</p>
-        <p><b>من قام بالإجابة:</b> {displayForm.respondent} {displayForm.respondentOther ? `(${displayForm.respondentOther})` : ""} | <b>المدرسة / الحضانة:</b> {displayForm.school || "غير مسجل"}</p>
-        <p><b>اسم الاستبيان:</b> {QUESTIONNAIRE_NAME} | <b>عدد الأسئلة:</b> 135 سؤال / 45 نقطة / 3 محاور + 3 أسئلة حسية | <b>مقياس الإجابة:</b> موحد 0-4 (أبدا - دائما) لكل نقطة، 3 أسئلة لكل نقطة، الدرجة = (مجموع الدرجات / 12) × 100</p>
-        <p style={{color:"#b45309"}}><b>تنبيه منهجي:</b> النسب المذكورة درجات إرشادية خام، وليست درجات معيارية، ما لم تُحدد الأداة وإجراءات التصحيح والتحقق منها. تفسيرها يعتمد على من قام بالإجابة وسياق السلوك.</p>
+        <p><b>الاسم:</b> {displayForm.name} | <b>النوع:</b> {isChildReport ? "طفل" : "بالغ"} | {isChildReport ? <><b>الجنس:</b> {displayForm.gender} | <b>تاريخ الميلاد:</b> {displayForm.dob} | <b>العمر:</b> {displayMonths} شهر | <b>من قام بالإجابة:</b> {displayForm.respondent}</> : <><b>السن:</b> {displayForm.age}</>} | <b>الطول:</b> {displayForm.height} سم | <b>الوزن:</b> {displayForm.weight} كجم | <b>BMI:</b> {displayBmi} | <b>النوم:</b> {displayForm.sleep} ساعات</p>
+        {isChildReport && <p><b>المدرسة:</b> {displayForm.school || "غير مسجل"} | <b>الإقبال على السكريات:</b> {displayForm.sugar}</p>}
+        {!isChildReport && <p><b>رياضة:</b> {displayForm.sport} | <b>تدخين:</b> {displayForm.smoking} | <b>كافيين:</b> {displayForm.caffeine} | <b>الإقبال على السكريات:</b> {displayForm.sugar}</p>}
+        <p><b>الأداة:</b> {isChildReport ? "مقياس الأطفال - 30 سؤال / 10 صفات / 3 أسئلة لكل صفة" : "مقياس الكبار - 135 سؤال / 45 نقطة / 3 أسئلة لكل نقطة"} | <b>طريقة التصحيح:</b> (مجموع الدرجات / 12) × 100 | درجات إرشادية وليست معيارية</p>
       </div>
       <button onClick={()=>window.print()} style={{background:"#0f766e",color:"#fff",padding:12,border:"none",borderRadius:8,marginTop:12}}>طباعة / حفظ PDF</button>
       <button onClick={()=>{setSelected(null); setView("dash");}} style={{marginRight:10,padding:12}}>لوحة التحكم</button>
-      <h3>1. ملخص المعاناة الفعلية (حسب إجابة {displayForm.respondent})</h3>
-      {suffering.length===0 ? <p>لا توجد مؤشرات مرتفعة فوق 70% حسب إجابة {displayForm.respondent}.</p> : suffering.map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}%:</b> {statusOf(r.score).t} - يظهر سلوك {r.point} بشكل يعطل يوم الطفل، مع تكرار لا يستطيع إيقافه بسهولة حسب ملاحظة {displayForm.respondent}.</p>)}
-      <h3>2. تقرير المزايا ونقاط القوة</h3>
-      {strengths.map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}%:</b> نقطة قوة نسبية تدعم التوازن وتخفف حدة المشكلات الأخرى.</p>)}
-      <h3>3. أمثلة السلوك المسجلة</h3>
-      <p>{displayForm.examples || "لم يتم تسجيل أمثلة محددة للسلوك في المنزل والمدرسة - يُنصح بتوثيق 2-3 أمثلة محددة لكل سلوك مرتفع."}</p>
-      <h3>4. التأثير المتبادل</h3>
-      <p>• إذا كان التعاطف عالي والمثابرة عالية مع ضعف تقدير الذات، فالطفل يجتهد كثيراً لكن يشعر أنه غير كافٍ فيزيد القلق.</p>
-      <p>• إذا كان التعاطف عالي والحزم منخفض، فالطفل يتحمل مشاكل الآخرين وينسى نفسه فيزيد الإجهاد.</p>
-      <p>• إذا كان التخطيط منخفض والقلق مرتفع، فغياب الخطة يزيد الشعور بالفوضى.</p>
-      <p>• إذا كان النوم مضطرب والتركيز منخفض، فقلة النوم تضعف الذاكرة واتخاذ القرار.</p>
-      <p>• إذا كانت الثقة منخفضة وجلد الذات مرتفع، فالنقد الداخلي المستمر يمنع الطفل من رؤية إنجازاته.</p>
-      <h3>5. الجذر</h3>
-      <p>أقل 3 نقاط في العقل والشخصية هي سبب تضخم المشكلات. عندما تضعف {[...results].filter(r=>r.axis!=="المشكلات الجوهرية").sort((a,b)=>a.score-b.score).slice(0,3).map(r=>r.point).join(" و ")}، تزداد المشكلات الجوهرية لأن الأساس المعرفي والشخصي لا يدعم الطفل في مواجهة الضغوط.</p>
-      <h3>6. خطة الدعم 4 أسابيع - بالتوازي مع التقييم المتخصص</h3>
-      <p><b>الأسبوع 1 - إيقاف النزيف:</b> مراقبة الأفكار والسلوك 10 دقائق يومياً + تنظيم النوم. المشكلة: {top3[0]?.point}</p>
-      <p><b>الأسبوع 2 - بناء القوة:</b> مهارة الرفض الآمن + 3 إنجازات يومية صغيرة. المشكلة: {top3[1]?.point}</p>
-      <p><b>الأسبوع 3 - مواجهة الجذر:</b> التعرض التدريجي المدعوم للمشكلة الأعلى. المشكلة: {top3[2]?.point}</p>
-      <p><b>الأسبوع 4 - التثبيت والمراجعة:</b> مراجعة المؤشرات الثلاثة وقياس جديد، وتثبيت ما نجح.</p>
-      <p><b>المؤشرات الأسبوعية الثلاثة للتوثيق فقط (ملاحظة فعلية لا انطباع):</b></p>
-      <p>(1) إكمال نشاط قصير | (2) اتباع تعليمات من خطوتين | (3) الانتقال بين نشاطين مع دعم مناسب</p>
-      <h3>7. الرسوم البيانية - 3 محاور (قياس موحد)</h3>
-      {AXES.map(ax=><div key={ax.name}><h4>{ax.name}</h4>{results.filter(r=>r.axis===ax.name).map((r:any)=><div key={r.point} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><span style={{width:130}}>{r.point}</span><div style={{flex:1,background:"#eee",borderRadius:6,overflow:"hidden"}}><div style={{width:`${r.score}%`,background:statusOf(r.score).c,height:18}}></div></div><span>{r.score}% {statusOf(r.score).t}</span></div>)}</div>)}
-      <h3>8. التحليل الفسيولوجي</h3>{physio.map((p,i)=><p key={i}>• {p}</p>)}
-      <h3>9. التغذية المساعدة</h3>
-      {top3.map((r:any)=><p key={r.point}>• <b>{r.point}:</b> {NUTRITION[r.point] || "خضار ورقي، مياه، ماغنسيوم، نوم كافي"}</p>)}
-      <p style={{fontSize:13}}>إرشاد عام وليس وصفة طبية، استشر طبيب الأطفال.</p>
-      <h3>10. مؤشر استدلالي لسمات طيف التوحد: {autismAvg}%</h3>
-      <p>{autismAvg>=70 ? "يوجد مؤشر استدلالي لسمات طيف التوحد وفق مقاييس AQ / SRS العالمية كمؤشر أولي فقط، يُنصح بتقييم متخصص، هذا ليس تشخيصاً نهائياً." : "لا يوجد مؤشر استدلالي مرتفع لسمات طيف التوحد حسب البيانات المقدمة."}</p>
-      <h3>11. مؤشر الميول الغرائزية: {instinctAvg}%</h3>
-      <p>{instinctAvg>=70 ? "يوجد اندفاع غريزي مرتفع يحتاج إدارة وتنظيم - نوم، رياضة، ضبط اندفاع." : "مؤشر متوازن حسب البيانات المقدمة."}</p>
-      <h3>12. أعلى 3 مؤشرات</h3>{top3.map((r:any)=><p key={r.point}>• {r.point} - {r.score}% - {statusOf(r.score).t}</p>)}
-      <h3>13. خلاصة وتوصية المعالج</h3>
-      <p><b>الأولوية ليست وضع تشخيص من هذه النسب، بل التحقق من مصدر القياس وفهم السلوك في سياقه الطبيعي.</b> يوصى بتنفيذ خطة الدعم الأربعة أسابيع بالتوازي مع التقييم المتخصص، وتوثيق ثلاثة مؤشرات فقط بصورة أسبوعية: (1) إكمال نشاط قصير، (2) اتباع تعليمات من خطوتين، (3) الانتقال بين نشاطين مع دعم مناسب. تُراجع الخطة بعد أربعة أسابيع بناءً على الملاحظة الفعلية لا على الانطباعات العامة.</p>
-      <p><b>تنبيه مهني:</b> هذا التقرير إرشادي أولي مبني حصراً على البيانات المقدمة من {displayForm.respondent}، ولا يمثل تشخيصاً طبياً أو نفسياً، ولا يثبت وجود اضطراب طيف التوحد أو الوسواس أو الاكتئاب أو الصدمة أو أي اضطراب آخر. لا تُعد النسب المذكورة درجات معيارية ما لم تُحدد الأداة وإجراءات التصحيح والتحقق منها.</p>
-      <p><b>معلومات لازمة لاستكمال التقرير بدقة:</b> جنس الطفل، الطول، الوزن، تاريخ الميلاد / العمر بالأشهر، اسم الاستبيان وإصداره، ومن قام بالإجابة عنه، وأمثلة محددة للسلوكيات في المنزل والمدرسة - تم توثيقها أعلاه حسب البيانات المدخلة.</p>
-      <textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="اكتب توصية المعالج هنا..." style={{width:"100%",height:100,padding:10,borderRadius:8}} />
+      {isChildReport ? <>
+        <h3>تحليل شخصية الطفل - 10 صفات</h3>
+        {results.map((r:any)=><div key={r.point} style={{border:"1px solid #eee",padding:12,borderRadius:10,marginBottom:10}}><b>{r.point} - {r.score}% - {statusOf(r.score).t}</b><br/><span>{r.desc}</span><br/>
+        {r.point==="طيف التوحد" && <span>{r.score>=70 ? "مؤشر مرتفع لسمات طيف التوحد، يحتاج تقييم متخصص بـ AQ / SRS، هذا ليس تشخيصاً." : r.score>=40 ? "سمات متوسطة، تحتاج ملاحظة وتقييم." : "لا يوجد مؤشر مرتفع."}</span>}
+        {r.point==="الصدق / الكذب" && <span>{r.score>=70 ? "يميل لإخفاء الحقيقة، يحتاج فهم السبب: خوف من العقاب أم جذب انتباه؟" : "يميل للصدق نسبياً."}</span>}
+        {r.point==="الميول العدوانية" && <span>{r.score>=70 ? "ميول عدوانية مرتفعة، يحتاج ضبط اندفاع وتدريب على التعبير بالكلام." : "ميول عدوانية منخفضة."}</span>}
+        {r.point==="التحصيل الدراسي والفهم والمذاكرة" && <span>{r.score>=70 ? "صعوبة في الفهم والتحصيل، يحتاج طريقة مذاكرة مختلفة: تقسيم، تكرار، أمثلة عملية." : "تحصيل جيد نسبياً."}</span>}
+        </div>)}
+        <h3>كيف تتصرف مع الطفل؟</h3>
+        <p>• <b>لو عنيد:</b> لا تدخل في صراع، خيّره بين خيارين بدل الأمر المباشر.</p>
+        <p>• <b>لو حركي:</b> قسّم المذاكرة 15 دقيقة + 5 دقائق حركة، ولا تطلب منه الجلوس ساعة كاملة.</p>
+        <p>• <b>لو انطوائي:</b> لا تجبره على الكلام أمام الناس، ابدأ بصديق واحد ولعب جماعي صغير.</p>
+        <p>• <b>لو كسول:</b> ابدأ بأسهل واجب، كافئ الإنجاز الصغير فوراً، لا تقارنه بغيره.</p>
+        <p>• <b>لو عاطفي:</b> اعترف بمشاعره قبل النصيحة، لا تسخر من بكائه.</p>
+        <p>• <b>لو شرس / عدواني:</b> أوقف السلوك بهدوء، علّمه يقول "أنا غضبان" بدل الضرب.</p>
+        <h3>أمثلة السلوك المسجلة</h3><p>{displayForm.examples || "لم يتم تسجيل أمثلة محددة."}</p>
+        <h3>خطة 4 أسابيع</h3>
+        <p>الأسبوع 1: إيقاف النزيف - تنظيم النوم والمذاكرة - المشكلة: {top3[0]?.point}</p>
+        <p>الأسبوع 2: بناء القوة - 3 إنجازات يومية صغيرة - المشكلة: {top3[1]?.point}</p>
+        <p>الأسبوع 3: مواجهة الجذر - تدريب تدريجي على الصفة الأعلى - المشكلة: {top3[2]?.point}</p>
+        <p>الأسبوع 4: تثبيت ومراجعة بالمؤشرات الثلاثة: (1) إكمال نشاط قصير (2) اتباع تعليمات من خطوتين (3) الانتقال بين نشاطين مع دعم</p>
+      </> : <>
+        <h3>ملخص المعاناة</h3>{results.filter(r=>r.score>=70).map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}%:</b> تعاني من {r.point} بشكل يعطل يومك.</p>)}
+        <h3>نقاط القوة</h3>{results.filter(r=>r.score<40).map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}%:</b> نقطة قوة لديك.</p>)}
+        <h3>الرسوم البيانية</h3>
+        {ADULT_AXES.map(ax=><div key={ax.name}><h4>{ax.name}</h4>{results.filter(r=>r.axis===ax.name).map((r:any)=><div key={r.point} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><span style={{width:130}}>{r.point}</span><div style={{flex:1,background:"#eee",borderRadius:6,overflow:"hidden"}}><div style={{width:`${r.score}%`,background:statusOf(r.score).c,height:18}}></div></div><span>{r.score}%</span></div>)}</div>)}
+        <h3>خطة 4 أسابيع</h3><p>أسبوع 1 إيقاف النزيف - أسبوع 2 بناء القوة - أسبوع 3 مواجهة الجذر - أسبوع 4 تثبيت</p>
+      </>}
+      <h3>أعلى 3 مؤشرات</h3>{top3.map((r:any)=><p key={r.point}>• {r.point} - {r.score}% - {statusOf(r.score).t}</p>)}
+      <h3>خلاصة وتوصية المعالج</h3>
+      <p>الأولوية ليست وضع تشخيص من هذه النسب، بل التحقق من مصدر القياس وفهم السلوك في سياقه الطبيعي. يوصى بتنفيذ خطة الدعم الأربعة أسابيع بالتوازي مع التقييم المتخصص، وتوثيق ثلاثة مؤشرات فقط بصورة أسبوعية: (1) إكمال نشاط قصير، (2) اتباع تعليمات من خطوتين، (3) الانتقال بين نشاطين مع دعم مناسب. تُراجع الخطة بعد أربعة أسابيع بناءً على الملاحظة الفعلية لا على الانطباعات العامة.</p>
+      <p><b>تنبيه مهني:</b> هذا التقرير إرشادي أولي مبني حصراً على البيانات المقدمة، ولا يمثل تشخيصاً طبياً أو نفسياً، ولا يثبت وجود اضطراب طيف التوحد أو الوسواس أو الاكتئاب أو الصدمة أو أي اضطراب آخر. لا تُعد النسب المذكورة درجات معيارية ما لم تُحدد الأداة وإجراءات التصحيح والتحقق منها.</p>
+      <textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="توصية المعالج..." style={{width:"100%",height:100,padding:10,borderRadius:8}} />
       <p style={{textAlign:"center",color:"#0f766e",marginTop:20}}>العلاج بالتفكير - منهج تغيير | Dr Mohamed Fathy</p>
     </div>
   }
   if(view==="thanks"){
     return <div dir="rtl" style={{maxWidth:700,margin:"auto",padding:20,fontFamily:"sans-serif",textAlign:"center"}}>
       <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
-      <div style={{background:"#0f766e",color:"#fff",padding:20,borderRadius:12,marginTop:10}}><h2 style={{margin:0}}>🎉 شكراً لك يا {form.name}!</h2><p style={{margin:0}}>تم إكمال 45 نقطة - 135 سؤال - إجابة من: {form.respondent}</p></div>
+      <div style={{background:"#0f766e",color:"#fff",padding:20,borderRadius:12,marginTop:10}}><h2 style={{margin:0}}>شكراً لك يا {form.name}!</h2><p style={{margin:0}}>تم إكمال {totalQs} سؤال - {mode==="child" ? "مقياس الأطفال" : "مقياس الكبار"}</p></div>
       <div style={{background:"#f0fdfa",border:"1px solid #0f766e",padding:20,borderRadius:12,marginTop:20}}>
-        <h3>تم استلام إجاباتك بنجاح</h3>
-        <p>هذا التقييم إرشادي أولي، وليس تشخيصاً. سيتم مراجعة النتائج من قبل الدكتور محمد فتحي، وسيتواصل معكم لمناقشة خطة الدعم.</p>
-        {!emailSent ? <button onClick={sendEmail} disabled={sending} style={{padding:14,background:"#0f766e",color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:16}}>{sending ? "جاري الإرسال..." : "📧 إرسال تقرير الطفل للدكتور"}</button> : <p style={{color:"#16a34a",fontWeight:"bold"}}>✅ تم إرسال التقرير إلى الدكتور</p>}
-        <button onClick={()=>{setSelected(null); setView("home"); setStep(0); setAnswers([]); setSensoryAns([]);}} style={{padding:12,background:"#fff",border:"1px solid #0f766e",borderRadius:10,width:"100%",marginTop:10}}>العودة للرئيسية</button>
+        <p>تم استلام الإجابات بنجاح. هذا التقييم إرشادي أولي وليس تشخيصاً، وسيتواصل الدكتور محمد فتحي معكم.</p>
+        {!emailSent ? <button onClick={sendEmail} disabled={sending} style={{padding:14,background:"#0f766e",color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:16}}>{sending ? "جاري الإرسال..." : "إرسال التقرير للدكتور"}</button> : <p style={{color:"#16a34a",fontWeight:"bold"}}>تم إرسال التقرير إلى الدكتور</p>}
+        <button onClick={()=>{setSelected(null); setView("home"); setStep(0); setAnswers([]);}} style={{padding:12,background:"#fff",border:"1px solid #0f766e",borderRadius:10,width:"100%",marginTop:10}}>العودة للرئيسية</button>
       </div>
     </div>
   }
   if(view==="test"){
-    const isSensory = step>=45;
-    const point = !isSensory ? ALL_POINTS[step] : null;
-    const qIndex = answers.length % 3;
-    const currentQ = isSensory ? SENSORY[sensoryAns.length] : point!.qs[qIndex];
-    const totalLabel = isSensory ? `الأسئلة الحسية ${sensoryAns.length+1} من 3 - المجيب: ${form.respondent}` : `النقطة ${step+1} من 45 - ${point!.axis} - ${point!.point} - المجيب: ${form.respondent}`;
+    const isSens = false;
+    let currentQ = "";
+    let label = "";
+    if(isChild){
+      const trait = CHILD_TRAITS[step];
+      const qIdx = answers.length % 3;
+      currentQ = trait.qs[qIdx];
+      label = `الصفة ${step+1} من 10 - ${trait.name} - المجيب: ${form.respondent}`;
+    } else {
+      const point = ADULT_POINTS[step];
+      const qIdx = answers.length % 3;
+      currentQ = point.qs[qIdx];
+      label = `النقطة ${step+1} من 45 - ${point.axis} - ${point.point}`;
+    }
     return <div dir="rtl" style={{maxWidth:700,margin:"auto",padding:20,fontFamily:"sans-serif"}}>
       <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
-      <p style={{marginTop:16}}>{totalLabel}</p>
-      <p style={{fontSize:13,color:"#666"}}>الطفل: {form.name} - {form.gender} - {months} شهر - {QUESTIONNAIRE_NAME}</p>
-      <div style={{background:"#eee",height:10,borderRadius:5}}><div style={{width:`${((step)/45)*100}%`,background:"#0f766e",height:10,borderRadius:5}}></div></div>
-      <div style={{background:"#fff",border:"1px solid #eee",padding:20,borderRadius:12,marginTop:20,boxShadow:"0 2px 10px #eee"}}>
+      <p style={{marginTop:16}}>{label}</p>
+      <p style={{fontSize:13,color:"#666"}}>{isChild ? `الطفل: ${form.name} - ${months} شهر` : `الاسم: ${form.name}`}</p>
+      <div style={{background:"#eee",height:10,borderRadius:5}}><div style={{width:`${((step)/totalPoints)*100}%`,background:"#0f766e",height:10,borderRadius:5}}></div></div>
+      <div style={{background:"#fff",border:"1px solid #eee",padding:20,borderRadius:12,marginTop:20}}>
         <h3>{currentQ}</h3>
-        <p style={{fontSize:13,color:"#666"}}>أجب حسب ملاحظتك للطفل في آخر شهر، في البيت والمدرسة.</p>
         {LABELS.map((l,i)=><button key={l} onClick={()=>{
-          if(isSensory){ const na=[...sensoryAns,i]; setSensoryAns(na); if(na.length===3){ save(); setView("thanks"); } }
-          else { const na=[...answers,i]; setAnswers(na); if(na.length%3===0) setStep(step+1); }
-        }} style={{display:"block",width:"100%",padding:12,marginBottom:8,borderRadius:8,border:"1px solid #ddd",background:"#fff",cursor:"pointer"}}>{l}</button>)}
+          const na=[...answers,i+1]; setAnswers(na);
+          if(na.length%3===0){
+            if(step+1>=totalPoints){ save(); setView("thanks"); } else setStep(step+1);
+          }
+        }} style={{display:"block",width:"100%",padding:12,marginBottom:8,borderRadius:8,border:"1px solid #ddd",background:"#fff",cursor:"pointer"}}>{i+1} - {l}</button>)}
       </div>
     </div>
   }
   return <div dir="rtl" style={{maxWidth:700,margin:"auto",padding:20,fontFamily:"sans-serif"}}>
-    <img src="/cover.jpg" alt="العلاج بالتفكير - منهج تغيير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
-    <div style={{background:"#0f766e",color:"#fff",padding:12,borderRadius:12,textAlign:"center",marginTop:10}}><h2 style={{margin:0}}>Dr Mohamed Fathy</h2><p style={{margin:0,fontSize:14}}>تقييم الأطفال - العلاج بالتفكير - منهج تغيير</p></div>
-    <h1 style={{textAlign:"center",margin:"12px 0 4px"}}>تقييم الطفل - العلاج بالتفكير</h1>
-    <p style={{textAlign:"center",marginTop:0}}>135 سؤال / 45 نقطة / 3 محاور - قياس موحد - {QUESTIONNAIRE_NAME}</p>
-    <div style={{background:"#fffbeb",border:"1px solid #f59e0b",padding:12,borderRadius:10,marginBottom:12}}><b>تنبيه:</b> هذا التقييم مخصص للأطفال فقط، ويُملأ من قبل شخص بالغ يلاحظ الطفل. النتائج إرشادية وليست تشخيصاً.</div>
+    <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
+    <div style={{background:"#0f766e",color:"#fff",padding:12,borderRadius:12,textAlign:"center",marginTop:10}}><h2 style={{margin:0}}>Dr Mohamed Fathy</h2><p style={{margin:0,fontSize:14}}>العلاج بالتفكير - منهج تغيير</p></div>
+    <div style={{display:"flex",gap:8,marginTop:12}}>
+      <button onClick={()=>{setMode("adult"); setSelected(null);}} style={{flex:1,padding:12,background:mode==="adult"?"#0f766e":"#fff",color:mode==="adult"?"#fff":"#000",border:"1px solid #0f766e",borderRadius:10}}>مقياس الكبار - 135 سؤال</button>
+      <button onClick={()=>{setMode("child"); setSelected(null);}} style={{flex:1,padding:12,background:mode==="child"?"#0f766e":"#fff",color:mode==="child"?"#fff":"#000",border:"1px solid #0f766e",borderRadius:10}}>مقياس الأطفال - 30 سؤال</button>
+    </div>
+    <h1 style={{textAlign:"center",margin:"12px 0 4px"}}>{mode==="child" ? "تقييم الطفل" : "تقييم البالغ"}</h1>
+    <p style={{textAlign:"center",marginTop:0}}>{mode==="child" ? "10 صفات × 3 أسئلة = 30 سؤال - لفهم شخصية الطفل والتعامل معه" : "45 نقطة × 3 أسئلة = 135 سؤال"}</p>
     <div style={{display:"flex",flexDirection:"column",gap:10}}>
-      <input placeholder="اسم الطفل *" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
-      <label>جنس الطفل *</label>
-      <select value={form.gender} onChange={e=>setForm({...form,gender:e.target.value})} style={{padding:12}}><option>ذكر</option><option>أنثى</option></select>
-      <label>تاريخ ميلاد الطفل *</label>
-      <input type="date" value={form.dob} onChange={e=>setForm({...form,dob:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
-      {months!=="" && <p>العمر: {months} شهر ({(Number(months)/12).toFixed(1)} سنة)</p>}
+      <input placeholder={mode==="child" ? "اسم الطفل *" : "اسم العميل *"} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      {mode==="child" ? <>
+        <select value={form.gender} onChange={e=>setForm({...form,gender:e.target.value})} style={{padding:12}}><option>ذكر</option><option>أنثى</option></select>
+        <input type="date" value={form.dob} onChange={e=>setForm({...form,dob:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+        {months!=="" && <p>العمر: {months} شهر ({(Number(months)/12).toFixed(1)} سنة)</p>}
+        <select value={form.respondent} onChange={e=>setForm({...form,respondent:e.target.value})} style={{padding:12}}><option>الأم</option><option>الأب</option><option>المعلم / المعلمة</option><option>الأخصائي</option><option>أخرى</option></select>
+        {form.respondent==="أخرى" && <input placeholder="من قام بالإجابة *" value={form.respondentOther} onChange={e=>setForm({...form,respondentOther:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />}
+        <input placeholder="المدرسة / الحضانة" value={form.school} onChange={e=>setForm({...form,school:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      </> : <>
+        <input placeholder="السن *" value={form.age} onChange={e=>setForm({...form,age:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      </>}
       <input placeholder="الوزن بالكيلو *" value={form.weight} onChange={e=>setForm({...form,weight:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
       <input placeholder="الطول بالسم *" value={form.height} onChange={e=>setForm({...form,height:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
       {bmi && <p>BMI: {bmi} - {bmiText}</p>}
-      <input placeholder="عدد ساعات نوم الطفل *" value={form.sleep} onChange={e=>setForm({...form,sleep:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
-      <label>من قام بالإجابة؟ * - مهم جداً للتفسير العلمي</label>
-      <select value={form.respondent} onChange={e=>setForm({...form,respondent:e.target.value})} style={{padding:12}}><option>الأم</option><option>الأب</option><option>المعلم / المعلمة</option><option>الأخصائي</option><option>أخرى</option></select>
-      {form.respondent==="أخرى" && <input placeholder="اكتب من قام بالإجابة *" value={form.respondentOther} onChange={e=>setForm({...form,respondentOther:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />}
-      <input placeholder="المدرسة / الحضانة" value={form.school} onChange={e=>setForm({...form,school:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
-      <label>يمارس رياضة؟</label>
-      <select value={form.sport} onChange={e=>setForm({...form,sport:e.target.value})} style={{padding:12}}><option>نعم</option><option>لا</option></select>
-      <label>هل يوجد تدخين في محيط الطفل؟</label>
-      <select value={form.smoking} onChange={e=>setForm({...form,smoking:e.target.value})} style={{padding:12}}><option>لا</option><option>نعم</option></select>
-      <label>الكافيين (مشروبات غازية / شوكولاتة)</label>
-      <select value={form.caffeine} onChange={e=>setForm({...form,caffeine:e.target.value})} style={{padding:12}}><option>لا يوجد</option><option>منخفض</option><option>متوسط</option><option>عالي</option></select>
-      <label>الإقبال على السكريات</label>
+      <input placeholder="عدد ساعات النوم *" value={form.sleep} onChange={e=>setForm({...form,sleep:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      {mode==="adult" && <>
+        <select value={form.sport} onChange={e=>setForm({...form,sport:e.target.value})} style={{padding:12}}><option>نعم</option><option>لا</option></select>
+        <select value={form.smoking} onChange={e=>setForm({...form,smoking:e.target.value})} style={{padding:12}}><option>لا</option><option>نعم</option></select>
+        <select value={form.caffeine} onChange={e=>setForm({...form,caffeine:e.target.value})} style={{padding:12}}><option>عالي</option><option>متوسط</option><option>منخفض</option></select>
+      </>}
       <select value={form.sugar} onChange={e=>setForm({...form,sugar:e.target.value})} style={{padding:12}}><option>عالي</option><option>متوسط</option><option>منخفض</option></select>
-      <label>أمثلة محددة للسلوك في المنزل والمدرسة (اكتب 2-3 أمثلة)</label>
-      <textarea value={form.examples} onChange={e=>setForm({...form,examples:e.target.value})} placeholder="مثال: في البيت يرفض الانتقال من اللعب للمذاكرة، في المدرسة لا يتبع تعليمات من خطوتين..." style={{padding:12,borderRadius:8,border:"1px solid #ccc",height:80}} />
-      <button onClick={()=>{const err=validateForm(); if(err) alert(err); else { setSelected(null); setStep(0); setAnswers([]); setSensoryAns([]); setEmailSent(false); setView("test"); }}} style={{padding:14,background:"#0f766e",color:"#fff",border:"none",borderRadius:10}}>ابدأ تقييم الطفل</button>
+      {mode==="child" && <textarea value={form.examples} onChange={e=>setForm({...form,examples:e.target.value})} placeholder="أمثلة محددة للسلوك في المنزل والمدرسة" style={{padding:12,borderRadius:8,border:"1px solid #ccc",height:80}} />}
+      <button onClick={()=>{const err=validateForm(); if(err) alert(err); else { setSelected(null); setStep(0); setAnswers([]); setEmailSent(false); setView("test"); }}} style={{padding:14,background:"#0f766e",color:"#fff",border:"none",borderRadius:10}}>{mode==="child" ? "ابدأ تقييم الطفل - 30 سؤال" : "ابدأ تقييماً جديداً"}</button>
       <button onClick={()=>setView("dash")} style={{padding:12,background:"#fff",border:"1px solid #0f766e",borderRadius:10}}>لوحة التحكم (للدكتور فقط)</button>
     </div>
-    <p style={{textAlign:"center",marginTop:20,color:"#666"}}>العلاج بالتفكير - منهج تغيير | Dr Mohamed Fathy</p>
   </div>
 }
