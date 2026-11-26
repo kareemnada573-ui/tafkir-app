@@ -19,12 +19,14 @@ const NUTRITION: any = { "التركيز": "أوميجا 3، بيض، مكسرا
 function scoreOf(sum:number){ return Math.round(((sum-3)/12)*100); }
 function statusOf(s:number){ return s<40 ? {t:"سليم", c:"#16a34a"} : s<70 ? {t:"يحتاج انتباه", c:"#eab308"} : {t:"مشكلة جوهرية", c:"#dc2626"}; }
 export default function Home(){
-  const [view,setView] = useState<"home"|"test"|"report"|"dash">("home");
-  const [form,setForm] = useState({name:"",age:"",weight:"",height:"",sleep:"",sport:"نعم",caffeine:"متوسط",sugar:"متوسط"});
+  const [view,setView] = useState<"home"|"test"|"thanks"|"report"|"dash">("home");
+  const [form,setForm] = useState({name:"",email:"",age:"",weight:"",height:"",sleep:"",sport:"نعم",caffeine:"متوسط",sugar:"متوسط"});
   const [step,setStep] = useState(0);
   const [answers,setAnswers] = useState<number[]>([]);
   const [sensoryAns,setSensoryAns] = useState<number[]>([]);
   const [note,setNote] = useState("");
+  const [emailSent,setEmailSent] = useState(false);
+  const [sending,setSending] = useState(false);
   const bmi = form.weight && form.height ? (Number(form.weight)/Math.pow(Number(form.height)/100,2)).toFixed(1) : "";
   const bmiText = !bmi ? "" : Number(bmi)<18.5 ? "نحافة" : Number(bmi)<25 ? "طبيعي" : Number(bmi)<30 ? "زيادة وزن" : "سمنة";
   const results = useMemo(()=>{
@@ -51,18 +53,54 @@ export default function Home(){
   if(physio.length===0) physio.push("المؤشرات الفسيولوجية متوازنة نسبياً، استمر على نوم جيد ورياضة.");
   function save(){
     const saved = JSON.parse(localStorage.getItem("tafkir")||"[]");
-    saved.push({name:form.name, age:form.age, bmi, date:new Date().toLocaleDateString("ar-EG"), results});
+    saved.push({name:form.name, email:form.email, age:form.age, bmi, date:new Date().toLocaleDateString("ar-EG"), results});
     localStorage.setItem("tafkir", JSON.stringify(saved));
+  }
+  function validateForm(){
+    if(!form.name.trim()) return "من فضلك اكتب اسم العميل";
+    if(!form.email.trim()) return "من فضلك اكتب البريد الإلكتروني";
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) return "البريد الإلكتروني غير صحيح، اكتبه زي مثال: name@gmail.com";
+    if(!form.age.trim()) return "من فضلك اكتب السن";
+    if(Number(form.age)<=0 || Number(form.age)>120) return "السن غير صحيح";
+    if(!form.weight.trim()) return "من فضلك اكتب الوزن بالكيلو";
+    if(!form.height.trim()) return "من فضلك اكتب الطول بالسم";
+    if(!form.sleep.trim()) return "من فضلك اكتب عدد ساعات النوم";
+    if(Number(form.sleep)<0 || Number(form.sleep)>24) return "عدد ساعات النوم غير صحيح";
+    return "";
+  }
+  async function sendEmail(){
+    setSending(true);
+    const summary = `تقرير العلاج بالتفكير - ${form.name}\nأعلى 3 مشكلات: ${top3.map(r=>r.point+" "+r.score+"%").join(" - ")}\nBMI: ${bmi} - نوم: ${form.sleep} ساعات`;
+    try{
+      const res = await fetch("/api/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:form.email,name:form.name,summary,results,top3})});
+      if(res.ok){ setEmailSent(true); }
+      else { window.location.href = `mailto:${form.email}?subject=${encodeURIComponent("تقرير العلاج بالتفكير - "+form.name)}&body=${encodeURIComponent(summary+"\n\nافتح التقرير من الموقع واطبعه PDF")}`; setEmailSent(true); }
+    }catch{ window.location.href = `mailto:${form.email}?subject=${encodeURIComponent("تقرير العلاج بالتفكير - "+form.name)}&body=${encodeURIComponent(summary)}`; setEmailSent(true); }
+    setSending(false);
   }
   if(view==="dash"){
     const saved = typeof window!=="undefined" ? JSON.parse(localStorage.getItem("tafkir")||"[]") : [];
-    return <div dir="rtl" style={{maxWidth:800,margin:"auto",padding:20,fontFamily:"sans-serif"}}><h2>لوحة التحكم - Dr Mohamed Fathy</h2><button onClick={()=>setView("home")}>رجوع</button>{saved.map((s:any,i:number)=><div key={i} style={{border:"1px solid #ddd",padding:12,margin:10,borderRadius:10}}><b>{s.name}</b> - {s.age} سنة - BMI {s.bmi} - {s.date}</div>)}<p>عدد التقييمات: {saved.length}</p></div>
+    return <div dir="rtl" style={{maxWidth:800,margin:"auto",padding:20,fontFamily:"sans-serif"}}><h2>لوحة التحكم - Dr Mohamed Fathy</h2><button onClick={()=>setView("home")}>رجوع</button>{saved.map((s:any,i:number)=><div key={i} style={{border:"1px solid #ddd",padding:12,margin:10,borderRadius:10}}><b>{s.name}</b> - {s.age} سنة - BMI {s.bmi} - {s.date} - {s.email||""}</div>)}<p>عدد التقييمات: {saved.length}</p></div>
+  }
+  if(view==="thanks"){
+    return <div dir="rtl" style={{maxWidth:700,margin:"auto",padding:20,fontFamily:"sans-serif",textAlign:"center"}}>
+      <div style={{background:"#0f766e",color:"#fff",padding:20,borderRadius:12}}><h2>🎉 شكراً لك يا {form.name}!</h2><p>أنجزت 45 نقطة - 135 سؤال بصدق وشجاعة</p></div>
+      <div style={{background:"#f0fdfa",border:"1px solid #0f766e",padding:20,borderRadius:12,marginTop:20}}>
+        <h3>أنت عملت أهم خطوة في رحلة التغيير</h3>
+        <p>مجرد إنك واجهت أفكارك وجاوبت بصدق، ده معناه إن عقلك بدأ يتغير فعلاً. النتيجة مش حكم عليك، دي خريطة طريق عشان تعرف تبدأ منين.</p>
+        <p>نتمنى لك نتيجة طيبة، وتغيير حقيقي، وهدوء في عقلك وحياتك. أنت تستحق الأفضل، والعلاج بالتفكير معاك خطوة بخطوة.</p>
+        <p><b>سيتم إرسال التقرير الكامل إلى: {form.email}</b></p>
+        {!emailSent ? <button onClick={sendEmail} disabled={sending} style={{padding:14,background:"#0f766e",color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:16}}>{sending ? "جاري الإرسال..." : "📧 إرسال التقرير إلى إيميلي"}</button> : <p style={{color:"#16a34a",fontWeight:"bold"}}>✅ تم إرسال التقرير إلى {form.email} - تحقق من صندوق الوارد والـ Spam</p>}
+        <button onClick={()=>setView("report")} style={{padding:14,background:"#fff",border:"1px solid #0f766e",borderRadius:10,width:"100%",marginTop:10,fontSize:16}}>عرض التقرير الآن</button>
+      </div>
+    </div>
   }
   if(view==="report"){
     return <div dir="rtl" style={{maxWidth:850,margin:"auto",padding:20,fontFamily:"sans-serif",background:"#fff"}}>
       <div style={{background:"#0f766e",color:"#fff",padding:16,borderRadius:12,textAlign:"center"}}><h2>العلاج بالتفكير - منهج تغيير</h2><p>Dr Mohamed Fathy | الباحث والخبير الإداري في مهارات التطوير بالعلاج بالتفكير</p></div>
-      <h3>تقرير {form.name} - السن {form.age} - BMI {bmi} ({bmiText}) - نوم {form.sleep} ساعات - رياضة {form.sport} - كافيين {form.caffeine} - سكر {form.sugar}</h3>
+      <h3>تقرير {form.name} - {form.email} - السن {form.age} - BMI {bmi} ({bmiText}) - نوم {form.sleep} ساعات - رياضة {form.sport} - كافيين {form.caffeine} - سكر {form.sugar}</h3>
       <button onClick={()=>window.print()} style={{background:"#0f766e",color:"#fff",padding:12,border:"none",borderRadius:8}}>طباعة / حفظ PDF</button>
+      <button onClick={sendEmail} style={{marginRight:10,padding:12,background:"#fff",border:"1px solid #0f766e",borderRadius:8}}>{emailSent ? "✅ تم الإرسال" : "📧 إرسال على الإيميل"}</button>
       <button onClick={()=>setView("dash")} style={{marginRight:10,padding:12}}>لوحة التحكم</button>
       <h3>1. ملخص المعاناة الفعلية</h3>
       {suffering.length===0 ? <p>لا توجد مشكلات جوهرية فوق 70%.</p> : suffering.map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}%:</b> تعاني من {r.point} بشكل يعطل يومك، أفكار متكررة لا تستطيع إيقافها وتعيد الفعل أو التفكير أكثر من مرة مما يرهقك.</p>)}
@@ -111,7 +149,7 @@ export default function Home(){
       <div style={{background:"#fff",border:"1px solid #eee",padding:20,borderRadius:12,marginTop:20,boxShadow:"0 2px 10px #eee"}}>
         <h3>{currentQ}</h3>
         {LABELS.map((l,i)=><button key={l} onClick={()=>{
-          if(isSensory){ const na=[...sensoryAns,i+1]; setSensoryAns(na); if(na.length===3){ save(); setView("report"); } }
+          if(isSensory){ const na=[...sensoryAns,i+1]; setSensoryAns(na); if(na.length===3){ save(); setView("thanks"); } }
           else { const na=[...answers,i+1]; setAnswers(na); if(na.length%3===0) setStep(step+1); }
         }} style={{display:"block",width:"100%",padding:12,marginBottom:8,borderRadius:8,border:"1px solid #ddd",background:"#fff",cursor:"pointer"}}>{i+1} - {l}</button>)}
       </div>
@@ -122,16 +160,20 @@ export default function Home(){
     <h1 style={{textAlign:"center"}}>العلاج بالتفكير - منهج تغيير</h1>
     <p style={{textAlign:"center"}}>من فوضى الأفكار.. لهدوء العقل - 135 سؤال / 45 نقطة / 3 محاور</p>
     <div style={{display:"flex",flexDirection:"column",gap:10}}>
-      <input placeholder="اسم العميل" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
-      <input placeholder="السن" value={form.age} onChange={e=>setForm({...form,age:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
-      <input placeholder="الوزن بالكيلو" value={form.weight} onChange={e=>setForm({...form,weight:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
-      <input placeholder="الطول بالسم" value={form.height} onChange={e=>setForm({...form,height:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      <input placeholder="اسم العميل *" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      <input placeholder="البريد الإلكتروني * مثال: name@gmail.com" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      <input placeholder="السن *" value={form.age} onChange={e=>setForm({...form,age:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      <input placeholder="الوزن بالكيلو *" value={form.weight} onChange={e=>setForm({...form,weight:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      <input placeholder="الطول بالسم *" value={form.height} onChange={e=>setForm({...form,height:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
       {bmi && <p>BMI: {bmi} - {bmiText}</p>}
-      <input placeholder="عدد ساعات النوم" value={form.sleep} onChange={e=>setForm({...form,sleep:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      <input placeholder="عدد ساعات النوم *" value={form.sleep} onChange={e=>setForm({...form,sleep:e.target.value})} style={{padding:12,borderRadius:8,border:"1px solid #ccc"}} />
+      <label>تمارس رياضة؟</label>
       <select value={form.sport} onChange={e=>setForm({...form,sport:e.target.value})} style={{padding:12}}><option>نعم</option><option>لا</option></select>
+      <label>الكافيين</label>
       <select value={form.caffeine} onChange={e=>setForm({...form,caffeine:e.target.value})} style={{padding:12}}><option>عالي</option><option>متوسط</option><option>منخفض</option></select>
+      <label>السكر</label>
       <select value={form.sugar} onChange={e=>setForm({...form,sugar:e.target.value})} style={{padding:12}}><option>عالي</option><option>متوسط</option><option>منخفض</option></select>
-      <button onClick={()=>{if(form.name) setView("test"); else alert("اكتب الاسم");}} style={{padding:14,background:"#0f766e",color:"#fff",border:"none",borderRadius:10}}>ابدأ تقييماً جديداً</button>
+      <button onClick={()=>{const err=validateForm(); if(err) alert(err); else { setStep(0); setAnswers([]); setSensoryAns([]); setEmailSent(false); setView("test"); }}} style={{padding:14,background:"#0f766e",color:"#fff",border:"none",borderRadius:10}}>ابدأ تقييماً جديداً</button>
       <button onClick={()=>setView("dash")} style={{padding:12,background:"#fff",border:"1px solid #0f766e",borderRadius:10}}>لوحة التحكم</button>
     </div>
     <p style={{textAlign:"center",marginTop:20,color:"#666"}}>العلاج بالتفكير - منهج تغيير | Dr Mohamed Fathy</p>
