@@ -1,6 +1,6 @@
-"use client";
+ "use client";
 import { useState, useMemo } from "react";
-const DOCTOR_EMAIL = "drmohamed84@gmail.com";
+const DOCTOR_EMAIL = "kareemnada573@gmail.com";
 const DOCTOR_PIN = "23092701";
 const PRIMARY = "#1B2A4A";
 const GOLD = "#C9A227";
@@ -58,6 +58,7 @@ export default function Home(){
   if(displayForm.smoking==="نعم") physio.push("التدخين قد يزيد القلق والإجهاد ويؤثر على النوم والتركيز.");
   if(physio.length===0) physio.push("المؤشرات الفسيولوجية المسجلة متوازنة نسبياً حسب البيانات المقدمة.");
   function save(){
+    // نحفظ نسخة على نفس الجهاز للعرض السريع فقط، لكن الأساسي هو الإيميل
     const saved = JSON.parse(localStorage.getItem("tafkir")||"[]");
     const tempResults:any[]=[];
     ALL_POINTS.forEach((p,i)=>{ const sum = answers.slice(i*3,i*3+3).reduce((a,b)=>a+b,0); tempResults.push({...p, raw:sum, score: scoreOf(sum)}); });
@@ -83,12 +84,21 @@ export default function Home(){
   }
   async function sendEmail(){
     setSending(true);
-    const summary = `تقرير - ${form.name}\nالسن ${form.age} - BMI ${bmi} - نوم ${form.sleep} - رياضة ${form.sport} - تدخين ${form.smoking} - كافيين ${form.caffeine} - سكريات ${form.sugar}\n${results.map(r=>r.point+": "+r.score+"%").join("\n")}`;
+    const fullText = `تقرير جديد - العلاج بالتفكير\n\nالاسم: ${form.name}\nالسن: ${form.age}\nالطول: ${form.height} سم - الوزن: ${form.weight} كجم - BMI: ${bmi} (${bmiText})\nالنوم: ${form.sleep} ساعات\nرياضة: ${form.sport} - تدخين: ${form.smoking} - كافيين: ${form.caffeine} - سكريات: ${form.sugar}\n\nأعلى 3 مشكلات:\n${top3.map(r=>`- ${r.point}: ${r.score}%`).join("\n")}\n\nكل النتائج:\n${results.map(r=>`${r.point}: ${r.score}%`).join("\n")}\n\nهذا التقرير إرشادي وليس تشخيصاً.`;
     try{
-      const res = await fetch("/api/send",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:DOCTOR_EMAIL,name:form.name,summary,results,top3})});
-      if(res.ok) setEmailSent(true);
-      else { window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير - "+form.name)}&body=${encodeURIComponent(summary)}`; setEmailSent(true); }
-    }catch{ window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير - "+form.name)}&body=${encodeURIComponent(summary)}`; setEmailSent(true); }
+      // إرسال مباشر بدون سيرفر - عن طريق FormSubmit
+      const res = await fetch("https://formsubmit.co/ajax/" + DOCTOR_EMAIL, {
+        method:"POST",
+        headers:{"Content-Type":"application/json","Accept":"application/json"},
+        body: JSON.stringify({ name: form.name, email: DOCTOR_EMAIL, subject: "تقرير جديد - " + form.name, message: fullText })
+      });
+      if(res.ok){ setEmailSent(true); setSending(false); return; }
+      throw new Error("fail");
+    }catch{
+      // لو فشل، افتح الإيميل جاهز للإرسال
+      window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير جديد - "+form.name)}&body=${encodeURIComponent(fullText)}`;
+      setEmailSent(true);
+    }
     setSending(false);
   }
   if(view==="pin"){
@@ -105,8 +115,10 @@ export default function Home(){
     const saved = typeof window!=="undefined" ? JSON.parse(localStorage.getItem("tafkir")||"[]") : [];
     return <div dir="rtl" style={{maxWidth:820,margin:"auto",padding:20,fontFamily:"sans-serif",background:BG,minHeight:"100vh"}}>
       <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
-      <h2 style={{color:PRIMARY}}>لوحة التحكم</h2><button onClick={()=>{setSelected(null); setView("home");}}>رجوع</button>
-      {saved.length===0 && <p>لا توجد تقارير بعد.</p>}
+      <h2 style={{color:PRIMARY}}>لوحة التحكم</h2>
+      <p style={{background:"#FFF3CD",padding:10,borderRadius:8}}>ملحوظة: التقارير هنا هي اللي اتعملت على نفس الجهاز فقط. التقارير الحقيقية من كل الناس بتوصلك على إيميل {DOCTOR_EMAIL}</p>
+      <button onClick={()=>{setSelected(null); setView("home");}}>رجوع</button>
+      {saved.length===0 && <p>لا توجد تقارير على هذا الجهاز بعد. افتح إيميلك لعرض كل التقارير.</p>}
       {saved.map((s:any,i:number)=><div key={i} style={{border:"1px solid #E5DCC8",background:"#fff",padding:12,margin:10,borderRadius:10}}>
         <b>{s.form.name}</b> - {s.form.age} سنة - BMI {s.bmi} - {s.date}<br/>أعلى مؤشر: {s.top3?.[0]?.point} {s.top3?.[0]?.score}%
         <div style={{display:"flex",gap:8,marginTop:8}}>
@@ -124,36 +136,19 @@ export default function Home(){
       <div style={{background:"#F7F3EB",border:"1px solid #E5DCC8",padding:14,borderRadius:10,marginTop:12}}>
         <p><b>الاسم:</b> {displayForm.name} | <b>السن:</b> {displayForm.age} | <b>الطول:</b> {displayForm.height} سم | <b>الوزن:</b> {displayForm.weight} كجم | <b>BMI:</b> {displayBmi} ({displayBmiText}) | <b>النوم:</b> {displayForm.sleep} ساعات</p>
         <p><b>تمارس رياضة؟</b> {displayForm.sport} | <b>هل تدخن؟</b> {displayForm.smoking} | <b>الكافيين:</b> {displayForm.caffeine} | <b>الإقبال على السكريات:</b> {displayForm.sugar}</p>
-        <p><b>الأداة:</b> مقياس الكبار - 135 سؤال / 45 نقطة / 3 أسئلة لكل نقطة - الدرجة الخام 0-12، ثم نسبة إرشادية</p>
       </div>
       <button onClick={()=>window.print()} style={{background:PRIMARY,color:"#fff",padding:12,border:"none",borderRadius:8,marginTop:12}}>طباعة / حفظ PDF</button>
       <button onClick={()=>{setSelected(null); setView("dash");}} style={{marginRight:10,padding:12}}>لوحة التحكم</button>
-      <h3 style={{color:PRIMARY}}>1. ملخص المعاناة الفعلية</h3>
+      <h3 style={{color:PRIMARY}}>ملخص المعاناة</h3>
       {suffering.length===0 ? <p>لا توجد مشكلات جوهرية فوق 70%.</p> : suffering.map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}% (خام {r.raw} / 12):</b> تعاني من {r.point} بشكل يعطل يومك.</p>)}
-      <h3 style={{color:PRIMARY}}>2. تقرير المزايا</h3>
+      <h3 style={{color:PRIMARY}}>نقاط القوة</h3>
       {strengths.map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}%:</b> نقطة قوة لديك.</p>)}
-      <h3 style={{color:PRIMARY}}>3. التأثير المتبادل</h3>
-      <p>• إذا كان التعاطف عالي والمثابرة عالية مع ضعف تقدير الذات، فأنت تجتهد كثيراً لكن تشعر أنك غير كافٍ فيزيد القلق.</p>
-      <p>• إذا كان التعاطف عالي والحزم منخفض، فأنت تتحمل مشاكل الآخرين وتنسى نفسك فيزيد الإجهاد.</p>
-      <p>• إذا كان التخطيط منخفض والقلق مرتفع، فغياب الخطة يزيد الشعور بالفوضى.</p>
-      <p>• إذا كان النوم مضطرب والتركيز منخفض، فقلة النوم تضعف الذاكرة واتخاذ القرار.</p>
-      <h3 style={{color:PRIMARY}}>4. الجذر</h3>
-      <p>أقل 3 نقاط في العقل والشخصية هي سبب تضخم المشكلات. عندما تضعف {[...results].filter(r=>r.axis!=="المشكلات الجوهرية").sort((a,b)=>a.score-b.score).slice(0,3).map(r=>r.point).join(" و ")}، تزداد المشكلات الجوهرية.</p>
-      <h3 style={{color:PRIMARY}}>5. خطة علاج 4 أسابيع</h3>
-      <p><b>الأسبوع 1 - إيقاف النزيف:</b> راقب أفكارك 10 دقائق يومياً + تنظيم النوم. المشكلة: {top3[0]?.point}</p>
-      <p><b>الأسبوع 2 - بناء القوة:</b> قل لا مرة يومياً + 3 إنجازات يومية. المشكلة: {top3[1]?.point}</p>
-      <p><b>الأسبوع 3 - مواجهة الجذر:</b> التعرض التدريجي للمشكلة الأعلى. المشكلة: {top3[2]?.point}</p>
-      <p><b>الأسبوع 4 - التثبيت:</b> مراجعة وقياس جديد.</p>
-      <h3 style={{color:PRIMARY}}>6. الرسوم البيانية - 3 محاور</h3>
+      <h3 style={{color:PRIMARY}}>الرسوم البيانية</h3>
       {AXES.map(ax=><div key={ax.name}><h4>{ax.name}</h4>{results.filter(r=>r.axis===ax.name).map((r:any)=><div key={r.point} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><span style={{width:130}}>{r.point}</span><div style={{flex:1,background:"#EEE",borderRadius:6,overflow:"hidden"}}><div style={{width:`${r.score}%`,background:statusOf(r.score).c,height:18}}></div></div><span>{r.score}% {statusOf(r.score).t}</span></div>)}</div>)}
-      <h3 style={{color:PRIMARY}}>7. التحليل الفسيولوجي</h3>{physio.map((p,i)=><p key={i}>• {p}</p>)}
-      <h3 style={{color:PRIMARY}}>8. التغذية المساعدة</h3>
+      <h3 style={{color:PRIMARY}}>التحليل الفسيولوجي</h3>{physio.map((p,i)=><p key={i}>• {p}</p>)}
+      <h3 style={{color:PRIMARY}}>التغذية المساعدة</h3>
       {top3.map((r:any)=><p key={r.point}>• <b>{r.point}:</b> {NUTRITION[r.point] || "خضار ورقي، مياه، ماغنسيوم، نوم كافي"}</p>)}
-      <p style={{fontSize:13}}>إرشاد عام وليس وصفة طبية، استشر طبيبك.</p>
-      <h3 style={{color:PRIMARY}}>9. أعلى 3 مشكلات</h3>{top3.map((r:any)=><p key={r.point}>• {r.point} - {r.score}% - {statusOf(r.score).t}</p>)}
-      <h3 style={{color:PRIMARY}}>10. خلاصة وتوصية المعالج</h3>
-      <p>الأولوية ليست وضع تشخيص من هذه النسب، بل التحقق من مصدر القياس وفهم السلوك في سياقه الطبيعي. يوصى بتنفيذ خطة الدعم الأربعة أسابيع بالتوازي مع التقييم المتخصص، وتوثيق ثلاثة مؤشرات فقط بصورة أسبوعية: (1) إكمال نشاط قصير، (2) اتباع تعليمات من خطوتين، (3) الانتقال بين نشاطين مع دعم مناسب. تُراجع الخطة بعد أربعة أسابيع بناءً على الملاحظة الفعلية لا على الانطباعات العامة.</p>
-      <p><b>تنبيه مهني:</b> هذا التقرير إرشادي أولي مبني حصراً على البيانات المقدمة، ولا يمثل تشخيصاً طبياً أو نفسياً، ولا يثبت وجود اضطراب طيف التوحد أو الوسواس أو الاكتئاب أو الصدمة أو أي اضطراب آخر.</p>
+      <p><b>تنبيه مهني:</b> هذا التقرير إرشادي أولي وليس تشخيصاً.</p>
       <textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="توصية المعالج..." style={{width:"100%",height:100,padding:10,borderRadius:8,fontSize:16}} />
       <p style={{textAlign:"center",color:PRIMARY,marginTop:20}}>العلاج بالتفكير - منهج تغيير | Dr Mohamed Fathy</p>
     </div>
@@ -165,7 +160,7 @@ export default function Home(){
       <div style={{background:"#fff",border:`1px solid ${GOLD}`,padding:20,borderRadius:12,marginTop:20}}>
         <h3 style={{color:PRIMARY}}>أنت عملت أهم خطوة في رحلة التغيير</h3>
         <p>مجرد إنك واجهت أفكارك وجاوبت بصدق، ده معناه إن عقلك بدأ يتغير فعلاً.</p>
-        {!emailSent ? <button onClick={sendEmail} disabled={sending} style={{padding:14,background:PRIMARY,color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:16}}>{sending ? "جاري الإرسال..." : "إرسال تقريري للدكتور"}</button> : <p style={{color:"#16a34a",fontWeight:"bold"}}>تم إرسال تقريرك بنجاح إلى الدكتور محمد فتحي</p>}
+        {!emailSent ? <button onClick={sendEmail} disabled={sending} style={{padding:14,background:PRIMARY,color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:16}}>{sending ? "جاري الإرسال..." : "إرسال تقريري"}</button> : <p style={{color:"#16a34a",fontWeight:"bold"}}>تم إرسال تقريرك بنجاح إلى {DOCTOR_EMAIL}</p>}
         <button onClick={()=>{setSelected(null); setView("home"); setStep(0); setAnswers([]);}} style={{padding:12,background:"#fff",border:`1px solid ${PRIMARY}`,borderRadius:10,width:"100%",marginTop:10,fontSize:16}}>العودة للرئيسية</button>
       </div>
     </div>
