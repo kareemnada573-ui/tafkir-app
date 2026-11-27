@@ -22,11 +22,12 @@ AXES.forEach(a => a.points.forEach(p => {
 const LABELS = ["أبدا","نادرا","أحيانا","غالبا","دائما"];
 const NUTRITION: any = { "التركيز": "أوميجا 3، بيض، مكسرات، مياه", "الاكتئاب": "فيتامين D، ماغنسيوم، خضار ورقي", "القلق": "تقليل كافيين، بابونج، ماغنسيوم", "النوم": "موز، حليب، تقليل سكر بالليل", "الغضب": "ماغنسيوم، مياه، تقليل سكر", "الإجهاد": "ماغنسيوم، خضار، نوم كافي" };
 function scoreOf(sum:number){ return Math.round(((sum-3)/12)*100); }
-function statusOf(s:number){ return s<40 ? {t:"سليم", c:"#16a34a"} : s<70 ? {t:"يحتاج انتباه", c:"#eab308"} : {t:"مشكلة جوهرية", c:"#dc2626"}; }
+function statusOf(s:number){ return s<40 ? {t:"جيد", c:"#16A34A", bg:"#DCFCE7"} : s<70 ? {t:"يحتاج انتباه", c:"#CA8A04", bg:"#FEF9C3"} : {t:"مشكلة جوهرية", c:"#DC2626", bg:"#FEE2E2"}; }
 const inputStyle = {padding:12,borderRadius:8,border:"1px solid #D1CFC7",background:"#fff",fontSize:16,width:"100%",boxSizing:"border-box" as const};
 const labelStyle = {fontWeight:"bold" as const, fontSize:14, marginBottom:2, display:"block" as const, color:PRIMARY};
+
 export default function Home(){
-  const [view,setView] = useState<"home"|"test"|"thanks"|"report"|"dash"|"pin">("home");
+  const [view,setView] = useState<"home"|"test"|"thanks"|"result"|"report"|"dash"|"pin">("home");
   const [form,setForm] = useState({name:"",age:"",weight:"",height:"",sleep:"",sport:"نعم",smoking:"لا",caffeine:"متوسط",sugar:"متوسط"});
   const [step,setStep] = useState(0);
   const [answers,setAnswers] = useState<number[]>([]);
@@ -51,13 +52,18 @@ export default function Home(){
   const displayForm:any = selected ? selected.form : form;
   const displayBmi = selected ? selected.bmi : bmi;
   const displayBmiText = !displayBmi ? "" : Number(displayBmi)<18.5 ? "نحافة" : Number(displayBmi)<25 ? "طبيعي" : Number(displayBmi)<30 ? "زيادة وزن" : "سمنة";
+  const mindTop = results.filter(r=>r.axis==="قياس العقل").sort((a,b)=>b.score-a.score).slice(0,3);
+  const persTop = results.filter(r=>r.axis==="الشخصية").sort((a,b)=>b.score-a.score).slice(0,3);
+  const psychTop = results.filter(r=>r.axis==="المشكلات الجوهرية").sort((a,b)=>b.score-a.score).slice(0,3);
+
   const physio:string[]=[];
-  if(results.find(r=>r.point==="التركيز")?.score>=70 && Number(displayForm.sleep)<6) physio.push("التركيز منخفض قد يرتبط بقلة النوم وليس عقلي فقط، تحسين النوم قد يحسن التركيز.");
-  if(results.find(r=>r.point==="الاكتئاب")?.score>=70 && Number(displayBmi)>=30) physio.push("يوجد ارتباط محتمل بين الوزن والمزاج، تحسين الوزن والنوم قد يساعد المزاج.");
-  if(displayForm.caffeine==="عالي" && results.find(r=>r.point==="القلق")?.score>=70) physio.push("الكافيين العالي قد يزيد القلق، يُنصح بتقليله تدريجياً.");
-  if(displayForm.sugar==="عالي" && results.find(r=>r.point==="النوم")?.score>=70) physio.push("الإقبال العالي على السكريات ليلاً قد يعطل النوم.");
-  if(displayForm.smoking==="نعم") physio.push("التدخين قد يزيد القلق والإجهاد ويؤثر على النوم والتركيز.");
-  if(physio.length===0) physio.push("المؤشرات الفسيولوجية المسجلة متوازنة نسبياً حسب البيانات المقدمة.");
+  if(results.find(r=>r.point==="التركيز")?.score>=70 && Number(displayForm.sleep)<6) physio.push("قلة النوم بتضرب التركيز والذاكرة، وبتخليك تنسى وتتشتت بسرعة");
+  if(results.find(r=>r.point==="الاكتئاب")?.score>=70 && Number(displayBmi)>=30) physio.push("الوزن الزايد بيأثر على المزاج والطاقة، وتحسين الوزن هيساعد المزاج");
+  if(displayForm.caffeine==="عالي" && results.find(r=>r.point==="القلق")?.score>=70) physio.push("الكافيين العالي بيزود القلق والتوتر وبيبوظ النوم");
+  if(displayForm.sugar==="عالي" && results.find(r=>r.point==="النوم")?.score>=70) physio.push("السكريات بالليل بتبوظ النوم وبتخلي عقلك مشوش تاني يوم");
+  if(displayForm.smoking==="نعم") physio.push("التدخين بيزود القلق والإجهاد وبيأثر على النوم والتركيز");
+  if(physio.length===0) physio.push("المؤشرات الفسيولوجية متوازنة نسبياً حسب بياناتك");
+
   function save(){
     const saved = JSON.parse(localStorage.getItem("tafkir")||"[]");
     const tempResults:any[]=[];
@@ -82,25 +88,104 @@ export default function Home(){
     localStorage.setItem("tafkir", JSON.stringify(saved));
     setView("home"); setTimeout(()=>setView("dash"),50);
   }
-  async function sendEmail(){
+  async function sendWhatsApp(){
     setSending(true);
-    // نص مختصر للواتساب - عشان الرابط ميبقاش طويل
-    const waText = `تقرير جديد - العلاج بالتفكير\n\nالاسم: ${form.name}\nالسن: ${form.age}\nالطول: ${form.height} - الوزن: ${form.weight} - BMI: ${bmi} (${bmiText})\nالنوم: ${form.sleep} ساعات\nرياضة: ${form.sport} - تدخين: ${form.smoking} - كافيين: ${form.caffeine} - سكريات: ${form.sugar}\n\nاعلى 3 مشكلات:\n${top3.map(r=>`- ${r.point}: ${r.score}%`).join("\n")}\n\nكل النتائج:\n${results.map(r=>`${r.point} ${r.score}%`).join(" | ")}`;
-    const fullText = `تقرير جديد - العلاج بالتفكير\n\nالاسم: ${form.name}\nالسن: ${form.age}\nالطول: ${form.height} سم - الوزن: ${form.weight} كجم - BMI: ${bmi} (${bmiText})\nالنوم: ${form.sleep} ساعات\nرياضة: ${form.sport} - تدخين: ${form.smoking} - كافيين: ${form.caffeine} - سكريات: ${form.sugar}\n\nأعلى 3 مشكلات:\n${top3.map(r=>`- ${r.point}: ${r.score}%`).join("\n")}\n\nكل النتائج:\n${results.map(r=>`${r.point}: ${r.score}%`).join("\n")}\n\nهذا التقرير إرشادي وليس تشخيصاً.`;
-    // 1 - ابعت واتساب فوراً - ده الأساسي
-    const waUrl = `https://wa.me/${DOCTOR_WHATSAPP}?text=${encodeURIComponent(waText)}`;
-    window.open(waUrl, "_blank");
-    // 2 - حاول تبعت إيميل في الخلفية
-    try{
-      await fetch("https://formsubmit.co/ajax/" + DOCTOR_EMAIL, {
-        method:"POST",
-        headers:{"Content-Type":"application/json","Accept":"application/json"},
-        body: JSON.stringify({ name: form.name, email: DOCTOR_EMAIL, subject: "تقرير جديد - " + form.name, message: fullText })
-      });
-    }catch{}
-    setEmailSent(true);
-    setSending(false);
+    const waText = `*تقرير جديد - العلاج بالتفكير*\n\nالاسم: ${form.name} - السن: ${form.age}\nBMI: ${bmi} - النوم: ${form.sleep} ساعات\n\nأهم مشاكل التفكير:\n${mindTop.map(r=>`- ${r.point} ${r.score}%`).join("\n")}\n\nأهم مشاكل الشخصية:\n${persTop.map(r=>`- ${r.point} ${r.score}%`).join("\n")}\n\nأهم المشكلات النفسية:\n${psychTop.map(r=>`- ${r.point} ${r.score}%`).join("\n")}\n\nالجوانب المؤثرة على العقل:\n${physio.join("\n")}\n\nالعلاج يتطلب الرجوع للخبير السلوكي د. محمد فتحي واتباع منهج 4 أسابيع`;
+    window.open(`https://wa.me/${DOCTOR_WHATSAPP}?text=${encodeURIComponent(waText)}`, "_blank");
+    try{ await fetch("https://formsubmit.co/ajax/" + DOCTOR_EMAIL, { method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"}, body: JSON.stringify({ name: form.name, email: DOCTOR_EMAIL, subject: "تقرير جديد - " + form.name, message: waText }) }); }catch{}
+    setEmailSent(true); setSending(false);
   }
+
+  // ===== صفحة النتيجة الجذابة للعميل =====
+  if(view==="result"){
+    const Bar = ({item}:any) => {
+      const st = statusOf(item.score);
+      return <div style={{background:"#fff",border:"1px solid #EDE6D6",borderRadius:12,padding:12,marginBottom:10}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <b style={{fontSize:15,color:PRIMARY}}>{item.point}</b>
+          <span style={{background:st.bg,color:st.c,padding:"4px 10px",borderRadius:20,fontSize:12,fontWeight:"bold"}}>{st.t} • {item.score}%</span>
+        </div>
+        <div style={{background:"#F1EEDD",height:12,borderRadius:20,overflow:"hidden",marginTop:8}}>
+          <div style={{width:`${item.score}%`,background:st.c,height:12,borderRadius:20}}></div>
+        </div>
+        <p style={{fontSize:13,color:"#666",margin:"8px 0 0"}}>{item.score>=70 ? `هذه النقطة تؤثر عليك بشكل واضح في يومك وتحتاج تدخل سريع` : item.score>=40 ? `هذه النقطة بدأت تؤثر عليك وتحتاج انتباه قبل ما تكبر` : `هذه النقطة عندك جيدة، وهي نقطة قوة نعتمد عليها`}</p>
+      </div>
+    };
+    return <div dir="rtl" style={{maxWidth:760,margin:"auto",padding:16,fontFamily:"sans-serif",background:BG,minHeight:"100vh"}}>
+      <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:14}} />
+      {/* هيدر */}
+      <div style={{background:PRIMARY,color:"#fff",padding:20,borderRadius:14,marginTop:12,textAlign:"center",borderBottom:`5px solid ${GOLD}`}}>
+        <div style={{fontSize:28}}>🎯</div>
+        <h1 style={{margin:"6px 0 2px",fontSize:22}}>نتيجتك ظهرت يا {displayForm.name}</h1>
+        <p style={{margin:0,opacity:0.9}}>العلاج بالتفكير - منهج تغيير | 135 سؤال / 45 نقطة</p>
+      </div>
+
+      {/* بيانات العميل */}
+      <div style={{background:"#fff",borderRadius:14,padding:16,marginTop:12,border:"1px solid #E5DCC8",boxShadow:"0 2px 10px rgba(0,0,0,0.05)"}}>
+        <h3 style={{margin:"0 0 12px",color:PRIMARY}}>📋 بياناتك</h3>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          <div style={{background:"#F7F3EB",padding:10,borderRadius:10}}><span style={{color:"#888",fontSize:12}}>الاسم</span><div style={{fontWeight:"bold"}}>{displayForm.name}</div></div>
+          <div style={{background:"#F7F3EB",padding:10,borderRadius:10}}><span style={{color:"#888",fontSize:12}}>السن</span><div style={{fontWeight:"bold"}}>{displayForm.age} سنة</div></div>
+          <div style={{background:"#F7F3EB",padding:10,borderRadius:10}}><span style={{color:"#888",fontSize:12}}>الطول / الوزن</span><div style={{fontWeight:"bold"}}>{displayForm.height} سم / {displayForm.weight} كجم</div></div>
+          <div style={{background:"#F7F3EB",padding:10,borderRadius:10}}><span style={{color:"#888",fontSize:12}}>BMI</span><div style={{fontWeight:"bold"}}>{displayBmi} - {displayBmiText}</div></div>
+          <div style={{background:"#F7F3EB",padding:10,borderRadius:10}}><span style={{color:"#888",fontSize:12}}>النوم</span><div style={{fontWeight:"bold"}}>{displayForm.sleep} ساعات</div></div>
+          <div style={{background:"#F7F3EB",padding:10,borderRadius:10}}><span style={{color:"#888",fontSize:12}}>رياضة / تدخين</span><div style={{fontWeight:"bold"}}>{displayForm.sport} / {displayForm.smoking}</div></div>
+          <div style={{background:"#F7F3EB",padding:10,borderRadius:10}}><span style={{color:"#888",fontSize:12}}>الكافيين</span><div style={{fontWeight:"bold"}}>{displayForm.caffeine}</div></div>
+          <div style={{background:"#F7F3EB",padding:10,borderRadius:10}}><span style={{color:"#888",fontSize:12}}>السكريات</span><div style={{fontWeight:"bold"}}>{displayForm.sugar}</div></div>
+        </div>
+      </div>
+
+      {/* التفكير */}
+      <div style={{background:"#fff",borderRadius:14,padding:16,marginTop:12,borderTop:`4px solid ${PRIMARY}`}}>
+        <h3 style={{margin:"0 0 4px",color:PRIMARY}}>🧠 أولاً: من حيث التفكير</h3>
+        <p style={{margin:"0 0 12px",color:"#666",fontSize:13}}>أهم المشكلات اللي بتأثر على طريقة تفكيرك وقراراتك</p>
+        {mindTop.map((r:any)=><Bar key={r.point} item={r} />)}
+      </div>
+
+      {/* الشخصية */}
+      <div style={{background:"#fff",borderRadius:14,padding:16,marginTop:12,borderTop:`4px solid ${GOLD}`}}>
+        <h3 style={{margin:"0 0 4px",color:PRIMARY}}>👤 ثانياً: من حيث شخصيتك</h3>
+        <p style={{margin:"0 0 12px",color:"#666",fontSize:13}}>أهم النقاط اللي بتأثر على شخصيتك وتعاملك مع الناس</p>
+        {persTop.map((r:any)=><Bar key={r.point} item={r} />)}
+      </div>
+
+      {/* المشكلات النفسية */}
+      <div style={{background:"#fff",borderRadius:14,padding:16,marginTop:12,borderTop:"4px solid #DC2626"}}>
+        <h3 style={{margin:"0 0 4px",color:PRIMARY}}>💔 ثالثاً: من حيث المشكلات النفسية</h3>
+        <p style={{margin:"0 0 12px",color:"#666",fontSize:13}}>أهم المشكلات اللي بتعاني منها دلوقتي وبتعطل يومك</p>
+        {psychTop.map((r:any)=><Bar key={r.point} item={r} />)}
+      </div>
+
+      {/* الجوانب المؤثرة على العقل */}
+      <div style={{background:"#1B2A4A",color:"#fff",borderRadius:14,padding:16,marginTop:12}}>
+        <h3 style={{margin:"0 0 8px"}}>⚡ رابعاً: الجوانب اللي بتأثر على عقلك وبتسبب تغيراتك السلوكية</h3>
+        {physio.map((p,i)=><p key={i} style={{background:"rgba(255,255,255,0.1)",padding:10,borderRadius:8,margin:"6px 0"}}>• {p}</p>)}
+        <div style={{background:"#fff",color:PRIMARY,borderRadius:10,padding:12,marginTop:12}}>
+          <b>أعلى 3 مشكلات عندك بشكل عام:</b>
+          <div style={{marginTop:8}}>{top3.map((r:any)=><div key={r.point} style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span>{r.point}</span><b style={{color:statusOf(r.score).c}}>{r.score}%</b></div>)}</div>
+        </div>
+      </div>
+
+      {/* ملاحظة مهمة */}
+      <div style={{background:"#FFF7D6",border:`2px solid ${GOLD}`,borderRadius:14,padding:16,marginTop:12,textAlign:"center"}}>
+        <div style={{fontSize:26}}>⚠️</div>
+        <h3 style={{margin:"6px 0",color:PRIMARY}}>ملاحظة مهمة جداً</h3>
+        <p style={{lineHeight:1.8,fontSize:15,margin:0}}>
+          العلاج يتطلب الرجوع إلى <b>الخبير السلوكي والتطويري د. محمد فتحي</b> بعرض هذا التقييم، واتباع <b>منهج تدريب سلوكي إرشادي من خلال 4 أسابيع</b> للتغلب على الظواهر التي تؤثر سلباً على تفكيرك وسلوكك وحياتك.
+        </p>
+        <p style={{fontSize:13,color:"#666",marginTop:8}}>هذا التقرير إرشادي أولي وليس تشخيصاً طبياً أو نفسياً.</p>
+      </div>
+
+      {/* أزرار */}
+      <div style={{display:"flex",gap:10,marginTop:14}}>
+        {!emailSent ? <button onClick={sendWhatsApp} disabled={sending} style={{flex:2,padding:14,background:"#25D366",color:"#fff",border:"none",borderRadius:10,fontSize:16,fontWeight:"bold"}}>{sending ? "جاري..." : "📲 إرسال تقريري للدكتور على واتساب"}</button> : <p style={{flex:2,background:"#DCFCE7",padding:14,borderRadius:10,textAlign:"center",color:"#16A34A",fontWeight:"bold"}}>تم فتح واتساب - دوس إرسال عشان يوصل ✅</p>}
+        <button onClick={()=>window.print()} style={{flex:1,padding:14,background:PRIMARY,color:"#fff",border:"none",borderRadius:10}}>🖨️ طباعة</button>
+      </div>
+      <button onClick={()=>{setSelected(null); setView("home"); setStep(0); setAnswers([]);}} style={{width:"100%",padding:12,background:"#fff",border:"1px solid #ccc",borderRadius:10,marginTop:8}}>العودة للرئيسية</button>
+      <p style={{textAlign:"center",color:"#888",marginTop:12}}>العلاج بالتفكير - منهج تغيير | Dr Mohamed Fathy</p>
+    </div>
+  }
+
   if(view==="pin"){
     return <div dir="rtl" style={{maxWidth:400,margin:"auto",padding:20,fontFamily:"sans-serif",textAlign:"center",background:BG,minHeight:"100vh"}}>
       <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
@@ -116,13 +201,13 @@ export default function Home(){
     return <div dir="rtl" style={{maxWidth:820,margin:"auto",padding:20,fontFamily:"sans-serif",background:BG,minHeight:"100vh"}}>
       <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
       <h2 style={{color:PRIMARY}}>لوحة التحكم</h2>
-      <p style={{background:"#D1FADF",padding:10,borderRadius:8}}>التقارير الجديدة بتوصلك على واتساب 01029911411 وعلى إيميل {DOCTOR_EMAIL}. اللي هنا بس اللي اتعمل على نفس الجهاز.</p>
+      <p style={{background:"#D1FADF",padding:10,borderRadius:8}}>التقارير بتوصلك على واتساب 01029911411 وعلى إيميل {DOCTOR_EMAIL}</p>
       <button onClick={()=>{setSelected(null); setView("home");}}>رجوع</button>
-      {saved.length===0 && <p>لا توجد تقارير على هذا الجهاز بعد. افتح واتساب / إيميلك لعرض كل التقارير.</p>}
+      {saved.length===0 && <p>لا توجد تقارير على هذا الجهاز بعد.</p>}
       {saved.map((s:any,i:number)=><div key={i} style={{border:"1px solid #E5DCC8",background:"#fff",padding:12,margin:10,borderRadius:10}}>
         <b>{s.form.name}</b> - {s.form.age} سنة - BMI {s.bmi} - {s.date}<br/>أعلى مؤشر: {s.top3?.[0]?.point} {s.top3?.[0]?.score}%
         <div style={{display:"flex",gap:8,marginTop:8}}>
-          <button onClick={()=>{setSelected(s); setView("report");}} style={{padding:10,background:PRIMARY,color:"#fff",border:"none",borderRadius:8,flex:1}}>عرض التقرير</button>
+          <button onClick={()=>{setSelected(s); setView("result");}} style={{padding:10,background:PRIMARY,color:"#fff",border:"none",borderRadius:8,flex:1}}>عرض التقرير</button>
           <button onClick={()=>{ const txt = `تقرير ${s.form.name}\n${s.results.map((r:any)=>r.point+": "+r.score+"%").join("\n")}`; window.open(`https://wa.me/${DOCTOR_WHATSAPP}?text=${encodeURIComponent(txt)}`,"_blank"); }} style={{padding:10,background:"#25D366",color:"#fff",border:"none",borderRadius:8,flex:1}}>واتساب</button>
           <button onClick={()=>deleteReport(i)} style={{padding:10,background:"#B42318",color:"#fff",border:"none",borderRadius:8}}>حذف</button>
         </div>
@@ -131,26 +216,11 @@ export default function Home(){
   }
   if(view==="report"){
     return <div dir="rtl" style={{maxWidth:850,margin:"auto",padding:20,fontFamily:"sans-serif",background:"#fff"}}>
-      <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
-      <div style={{background:PRIMARY,color:"#fff",padding:16,borderRadius:12,textAlign:"center",marginTop:10,borderBottom:`4px solid ${GOLD}`}}><h2 style={{margin:0}}>العلاج بالتفكير - منهج تغيير</h2><p style={{margin:0}}>Dr Mohamed Fathy</p></div>
-      <div style={{background:"#F7F3EB",border:"1px solid #E5DCC8",padding:14,borderRadius:10,marginTop:12}}>
-        <p><b>الاسم:</b> {displayForm.name} | <b>السن:</b> {displayForm.age} | <b>الطول:</b> {displayForm.height} سم | <b>الوزن:</b> {displayForm.weight} كجم | <b>BMI:</b> {displayBmi} ({displayBmiText}) | <b>النوم:</b> {displayForm.sleep} ساعات</p>
-        <p><b>تمارس رياضة؟</b> {displayForm.sport} | <b>هل تدخن؟</b> {displayForm.smoking} | <b>الكافيين:</b> {displayForm.caffeine} | <b>الإقبال على السكريات:</b> {displayForm.sugar}</p>
-      </div>
-      <button onClick={()=>window.print()} style={{background:PRIMARY,color:"#fff",padding:12,border:"none",borderRadius:8,marginTop:12}}>طباعة / حفظ PDF</button>
+      <h2>تقرير مفصل - {displayForm.name}</h2>
+      <button onClick={()=>window.print()} style={{background:PRIMARY,color:"#fff",padding:12,border:"none",borderRadius:8}}>طباعة</button>
       <button onClick={()=>{setSelected(null); setView("dash");}} style={{marginRight:10,padding:12}}>لوحة التحكم</button>
-      <h3 style={{color:PRIMARY}}>ملخص المعاناة</h3>
-      {suffering.length===0 ? <p>لا توجد مشكلات جوهرية فوق 70%.</p> : suffering.map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}% (خام {r.raw} / 12):</b> تعاني من {r.point} بشكل يعطل يومك.</p>)}
-      <h3 style={{color:PRIMARY}}>نقاط القوة</h3>
-      {strengths.map((r:any)=><p key={r.point}>• <b>{r.point} {r.score}%:</b> نقطة قوة لديك.</p>)}
-      <h3 style={{color:PRIMARY}}>الرسوم البيانية</h3>
-      {AXES.map(ax=><div key={ax.name}><h4>{ax.name}</h4>{results.filter(r=>r.axis===ax.name).map((r:any)=><div key={r.point} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><span style={{width:130}}>{r.point}</span><div style={{flex:1,background:"#EEE",borderRadius:6,overflow:"hidden"}}><div style={{width:`${r.score}%`,background:statusOf(r.score).c,height:18}}></div></div><span>{r.score}% {statusOf(r.score).t}</span></div>)}</div>)}
-      <h3 style={{color:PRIMARY}}>التحليل الفسيولوجي</h3>{physio.map((p,i)=><p key={i}>• {p}</p>)}
-      <h3 style={{color:PRIMARY}}>التغذية المساعدة</h3>
-      {top3.map((r:any)=><p key={r.point}>• <b>{r.point}:</b> {NUTRITION[r.point] || "خضار ورقي، مياه، ماغنسيوم، نوم كافي"}</p>)}
-      <p><b>تنبيه مهني:</b> هذا التقرير إرشادي أولي وليس تشخيصاً.</p>
-      <textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="توصية المعالج..." style={{width:"100%",height:100,padding:10,borderRadius:8,fontSize:16}} />
-      <p style={{textAlign:"center",color:PRIMARY,marginTop:20}}>العلاج بالتفكير - منهج تغيير | Dr Mohamed Fathy</p>
+      {AXES.map(ax=><div key={ax.name}><h4>{ax.name}</h4>{results.filter(r=>r.axis===ax.name).map((r:any)=><div key={r.point} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><span style={{width:130}}>{r.point}</span><div style={{flex:1,background:"#EEE",borderRadius:6,overflow:"hidden"}}><div style={{width:`${r.score}%`,background:statusOf(r.score).c,height:18}}></div></div><span>{r.score}%</span></div>)}</div>)}
+      <textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="توصية المعالج..." style={{width:"100%",height:100,padding:10,borderRadius:8}} />
     </div>
   }
   if(view==="thanks"){
@@ -160,8 +230,8 @@ export default function Home(){
       <div style={{background:"#fff",border:`1px solid ${GOLD}`,padding:20,borderRadius:12,marginTop:20}}>
         <h3 style={{color:PRIMARY}}>أنت عملت أهم خطوة في رحلة التغيير</h3>
         <p>مجرد إنك واجهت أفكارك وجاوبت بصدق، ده معناه إن عقلك بدأ يتغير فعلاً.</p>
-        {!emailSent ? <button onClick={sendEmail} disabled={sending} style={{padding:14,background:"#25D366",color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:17,fontWeight:"bold"}}>{sending ? "جاري الإرسال..." : "إرسال تقريري على واتساب"}</button> : <p style={{color:"#16a34a",fontWeight:"bold"}}>تم فتح واتساب - دوس إرسال في الواتساب عشان التقرير يوصلي ✅<br/>وتم إرسال نسخة على الإيميل كمان</p>}
-        <button onClick={()=>{setSelected(null); setView("home"); setStep(0); setAnswers([]);}} style={{padding:12,background:"#fff",border:`1px solid ${PRIMARY}`,borderRadius:10,width:"100%",marginTop:10,fontSize:16}}>العودة للرئيسية</button>
+        <button onClick={()=>setView("result")} style={{padding:16,background:PRIMARY,color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:18,fontWeight:"bold"}}>🎯 عرض النتيجة</button>
+        <p style={{fontSize:13,color:"#888"}}>هتشوف نتيجتك كاملة بشكل جذاب ومفصل</p>
       </div>
     </div>
   }
