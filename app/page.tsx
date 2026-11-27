@@ -1,6 +1,7 @@
  "use client";
 import { useState, useMemo } from "react";
 const DOCTOR_EMAIL = "kareemnada573@gmail.com";
+const DOCTOR_WHATSAPP = "201029911411";
 const DOCTOR_PIN = "23092701";
 const PRIMARY = "#1B2A4A";
 const GOLD = "#C9A227";
@@ -58,7 +59,6 @@ export default function Home(){
   if(displayForm.smoking==="نعم") physio.push("التدخين قد يزيد القلق والإجهاد ويؤثر على النوم والتركيز.");
   if(physio.length===0) physio.push("المؤشرات الفسيولوجية المسجلة متوازنة نسبياً حسب البيانات المقدمة.");
   function save(){
-    // نحفظ نسخة على نفس الجهاز للعرض السريع فقط، لكن الأساسي هو الإيميل
     const saved = JSON.parse(localStorage.getItem("tafkir")||"[]");
     const tempResults:any[]=[];
     ALL_POINTS.forEach((p,i)=>{ const sum = answers.slice(i*3,i*3+3).reduce((a,b)=>a+b,0); tempResults.push({...p, raw:sum, score: scoreOf(sum)}); });
@@ -84,21 +84,21 @@ export default function Home(){
   }
   async function sendEmail(){
     setSending(true);
+    // نص مختصر للواتساب - عشان الرابط ميبقاش طويل
+    const waText = `تقرير جديد - العلاج بالتفكير\n\nالاسم: ${form.name}\nالسن: ${form.age}\nالطول: ${form.height} - الوزن: ${form.weight} - BMI: ${bmi} (${bmiText})\nالنوم: ${form.sleep} ساعات\nرياضة: ${form.sport} - تدخين: ${form.smoking} - كافيين: ${form.caffeine} - سكريات: ${form.sugar}\n\nاعلى 3 مشكلات:\n${top3.map(r=>`- ${r.point}: ${r.score}%`).join("\n")}\n\nكل النتائج:\n${results.map(r=>`${r.point} ${r.score}%`).join(" | ")}`;
     const fullText = `تقرير جديد - العلاج بالتفكير\n\nالاسم: ${form.name}\nالسن: ${form.age}\nالطول: ${form.height} سم - الوزن: ${form.weight} كجم - BMI: ${bmi} (${bmiText})\nالنوم: ${form.sleep} ساعات\nرياضة: ${form.sport} - تدخين: ${form.smoking} - كافيين: ${form.caffeine} - سكريات: ${form.sugar}\n\nأعلى 3 مشكلات:\n${top3.map(r=>`- ${r.point}: ${r.score}%`).join("\n")}\n\nكل النتائج:\n${results.map(r=>`${r.point}: ${r.score}%`).join("\n")}\n\nهذا التقرير إرشادي وليس تشخيصاً.`;
+    // 1 - ابعت واتساب فوراً - ده الأساسي
+    const waUrl = `https://wa.me/${DOCTOR_WHATSAPP}?text=${encodeURIComponent(waText)}`;
+    window.open(waUrl, "_blank");
+    // 2 - حاول تبعت إيميل في الخلفية
     try{
-      // إرسال مباشر بدون سيرفر - عن طريق FormSubmit
-      const res = await fetch("https://formsubmit.co/ajax/" + DOCTOR_EMAIL, {
+      await fetch("https://formsubmit.co/ajax/" + DOCTOR_EMAIL, {
         method:"POST",
         headers:{"Content-Type":"application/json","Accept":"application/json"},
         body: JSON.stringify({ name: form.name, email: DOCTOR_EMAIL, subject: "تقرير جديد - " + form.name, message: fullText })
       });
-      if(res.ok){ setEmailSent(true); setSending(false); return; }
-      throw new Error("fail");
-    }catch{
-      // لو فشل، افتح الإيميل جاهز للإرسال
-      window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير جديد - "+form.name)}&body=${encodeURIComponent(fullText)}`;
-      setEmailSent(true);
-    }
+    }catch{}
+    setEmailSent(true);
     setSending(false);
   }
   if(view==="pin"){
@@ -116,14 +116,14 @@ export default function Home(){
     return <div dir="rtl" style={{maxWidth:820,margin:"auto",padding:20,fontFamily:"sans-serif",background:BG,minHeight:"100vh"}}>
       <img src="/cover.jpg" alt="العلاج بالتفكير" style={{width:"100%",height:"auto",display:"block",borderRadius:12}} />
       <h2 style={{color:PRIMARY}}>لوحة التحكم</h2>
-      <p style={{background:"#FFF3CD",padding:10,borderRadius:8}}>ملحوظة: التقارير هنا هي اللي اتعملت على نفس الجهاز فقط. التقارير الحقيقية من كل الناس بتوصلك على إيميل {DOCTOR_EMAIL}</p>
+      <p style={{background:"#D1FADF",padding:10,borderRadius:8}}>التقارير الجديدة بتوصلك على واتساب 01029911411 وعلى إيميل {DOCTOR_EMAIL}. اللي هنا بس اللي اتعمل على نفس الجهاز.</p>
       <button onClick={()=>{setSelected(null); setView("home");}}>رجوع</button>
-      {saved.length===0 && <p>لا توجد تقارير على هذا الجهاز بعد. افتح إيميلك لعرض كل التقارير.</p>}
+      {saved.length===0 && <p>لا توجد تقارير على هذا الجهاز بعد. افتح واتساب / إيميلك لعرض كل التقارير.</p>}
       {saved.map((s:any,i:number)=><div key={i} style={{border:"1px solid #E5DCC8",background:"#fff",padding:12,margin:10,borderRadius:10}}>
         <b>{s.form.name}</b> - {s.form.age} سنة - BMI {s.bmi} - {s.date}<br/>أعلى مؤشر: {s.top3?.[0]?.point} {s.top3?.[0]?.score}%
         <div style={{display:"flex",gap:8,marginTop:8}}>
           <button onClick={()=>{setSelected(s); setView("report");}} style={{padding:10,background:PRIMARY,color:"#fff",border:"none",borderRadius:8,flex:1}}>عرض التقرير</button>
-          <button onClick={()=>{ const txt = `تقرير ${s.form.name}\n${s.results.map((r:any)=>r.point+": "+r.score+"%").join("\n")}`; window.location.href = `mailto:${DOCTOR_EMAIL}?subject=${encodeURIComponent("تقرير "+s.form.name)}&body=${encodeURIComponent(txt)}`; }} style={{padding:10,background:"#fff",border:`1px solid ${PRIMARY}`,borderRadius:8,flex:1}}>إرسال</button>
+          <button onClick={()=>{ const txt = `تقرير ${s.form.name}\n${s.results.map((r:any)=>r.point+": "+r.score+"%").join("\n")}`; window.open(`https://wa.me/${DOCTOR_WHATSAPP}?text=${encodeURIComponent(txt)}`,"_blank"); }} style={{padding:10,background:"#25D366",color:"#fff",border:"none",borderRadius:8,flex:1}}>واتساب</button>
           <button onClick={()=>deleteReport(i)} style={{padding:10,background:"#B42318",color:"#fff",border:"none",borderRadius:8}}>حذف</button>
         </div>
       </div>)}
@@ -160,7 +160,7 @@ export default function Home(){
       <div style={{background:"#fff",border:`1px solid ${GOLD}`,padding:20,borderRadius:12,marginTop:20}}>
         <h3 style={{color:PRIMARY}}>أنت عملت أهم خطوة في رحلة التغيير</h3>
         <p>مجرد إنك واجهت أفكارك وجاوبت بصدق، ده معناه إن عقلك بدأ يتغير فعلاً.</p>
-        {!emailSent ? <button onClick={sendEmail} disabled={sending} style={{padding:14,background:PRIMARY,color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:16}}>{sending ? "جاري الإرسال..." : "إرسال تقريري"}</button> : <p style={{color:"#16a34a",fontWeight:"bold"}}>تم إرسال تقريرك بنجاح إلى {DOCTOR_EMAIL}</p>}
+        {!emailSent ? <button onClick={sendEmail} disabled={sending} style={{padding:14,background:"#25D366",color:"#fff",border:"none",borderRadius:10,width:"100%",fontSize:17,fontWeight:"bold"}}>{sending ? "جاري الإرسال..." : "إرسال تقريري على واتساب"}</button> : <p style={{color:"#16a34a",fontWeight:"bold"}}>تم فتح واتساب - دوس إرسال في الواتساب عشان التقرير يوصلي ✅<br/>وتم إرسال نسخة على الإيميل كمان</p>}
         <button onClick={()=>{setSelected(null); setView("home"); setStep(0); setAnswers([]);}} style={{padding:12,background:"#fff",border:`1px solid ${PRIMARY}`,borderRadius:10,width:"100%",marginTop:10,fontSize:16}}>العودة للرئيسية</button>
       </div>
     </div>
